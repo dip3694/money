@@ -48,6 +48,10 @@ getWishData:function(){var b=bal(),m=Object.keys(b).reduce(function(t,k){return 
 saveWish:function(n,v){n=String(n).trim();v=Number(v);if(!n)return'Enter product name';if(!(v>0))return'Enter a value above 0';
  db.wishes=db.wishes||[];var w=db.wishes.filter(function(x){return x.name.toUpperCase()===n.toUpperCase()})[0];
  if(w){w.value=v;return'Price updated'}db.wishes.push({name:n,value:v});return'Wish added'},
+editWish:function(old,n,v){n=String(n).trim();v=Number(v);if(!n)return'Enter product name';if(!(v>0))return'Enter a value above 0';
+ var l=db.wishes||[],w=l.filter(function(x){return x.name===old})[0];if(!w)return'Wish not found';
+ if(l.some(function(x){return x!==w&&x.name.toUpperCase()===n.toUpperCase()}))return'That name already exists';
+ w.name=n;w.value=v;return'Wish updated'},
 deleteWish:function(n){db.wishes=(db.wishes||[]).filter(function(x){return x.name!==n});return'Removed'},
 getSummary:function(m){var c={},e=0,i=0,t=0;db.entries.forEach(function(r){if(ym(r.date)!==m)return;
  if(r.type==='EXPENSE'){e+=r.amount;c[r.for]=(c[r.for]||0)+r.amount}else if(r.type==='INCOME')i+=r.amount;else if(r.type==='TRANSFER')t+=r.amount});
@@ -261,6 +265,33 @@ input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:20px}
 :root[data-theme="glass"][data-tone="dark"] #setMenu{background:rgba(28,30,40,.92)}
 :root[data-theme="glass"][data-tone="dark"] :is(.checkOk,.apPaid){background:rgba(48,209,88,.18)!important;color:#9cf0b5!important}
 :root[data-theme="glass"][data-tone="dark"] :is(.checkBad,.apUnpaid){background:rgba(255,69,58,.18)!important;color:#ffaaa4!important}
+
+/* wish rows: name, short, value; green fill shows how much is covered */
+#wishMoney{font-size:18px;font-weight:700}
+.wishHead,.wishRow{display:grid;grid-template-columns:minmax(0,1fr) 80px 80px 72px;gap:6px;align-items:center}
+.wishHead{padding:12px 12px 0;font-size:11px;font-weight:600;color:#8e8e93}
+.wishHead span:nth-child(2),.wishHead span:nth-child(3),.wShort,.wValue{text-align:right}
+.wishRow{margin-top:8px;padding:10px 12px;border-radius:14px;border:1px solid var(--border2);font-size:14px;
+  background:linear-gradient(90deg,rgba(52,199,89,.38) var(--fill),transparent var(--fill)),var(--card)}
+.wishRow.full{border-color:#34c759}
+.wishRow.plain{grid-template-columns:minmax(0,1fr) 40px 90px}
+.wName{font-weight:700;overflow-wrap:anywhere}
+.wShort,.wValue{white-space:nowrap}
+.wishRow.full .wShort{color:#1e9e45;font-weight:700}
+.wAct{display:flex;justify-content:flex-end;gap:4px}
+.wishRow .delbtn{width:34px;height:34px;margin:0;padding:0}
+#wishPlus{position:fixed;z-index:40;right:max(18px,calc(50% - 196px));bottom:calc(92px + env(safe-area-inset-bottom));width:58px;height:58px;margin:0;padding:0;border-radius:50%;font-size:34px;font-weight:300;line-height:1;box-shadow:0 8px 22px rgba(0,0,0,.35)}
+#wishList{padding-bottom:70px}
+#wishPop{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.45);padding:90px 14px 14px;box-sizing:border-box}
+#wishPop[hidden]{display:none}
+.popCard{max-width:392px;margin:auto;padding:16px;border-radius:20px;background:#fff;color:var(--text);box-shadow:0 20px 50px rgba(0,0,0,.35)}
+[data-theme="dark"] .popCard,[data-tone="dark"] .popCard{background:#1c1c1e}
+.popTitle{font-size:18px;font-weight:700}
+.popRow{display:flex;gap:8px}
+.popRow>div{min-width:0}
+#wishMsg{color:#ff453a;font-size:13px;font-weight:600;margin-top:8px}
+.popRow button{margin-top:12px;font-size:16px;padding:12px}
+:root .popRow button.popCancel{background:#8e8e93!important}
 </style></head><body>
 <div class="topBar">
 <div id="pendingBadge" onclick="syncPending()">⏳ 0 waiting — tap to sync</div>
@@ -342,13 +373,24 @@ input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:20px}
 </div>
 
 <div id="wishTab" style="display:none">
-<h3>Wishes</h3>
 <div class="sumItem" id="wishMoney"></div>
-<label>PRODUCT NAME</label><input id="wishName">
-<label>VALUE ₹</label><input id="wishValue" type="number" inputmode="decimal">
-<button onclick="addWish()">ADD WISH</button>
-<div id="wishMsg" style="margin-top:8px;font-weight:bold"></div>
+<div class="wishHead" id="wishHead"><span>PRODUCT</span><span>SHORT</span><span>VALUE</span><span></span></div>
 <div id="wishList"></div>
+<button id="wishPlus" title="Add wish" aria-label="Add wish" onclick="openWish()">+</button>
+<div id="wishPop" hidden onclick="if(event.target===this)closeWish()">
+  <div class="popCard">
+    <div class="popTitle" id="wishPopTitle">New wish</div>
+    <div class="popRow">
+      <div style="flex:1.6"><label>PRODUCT NAME</label><input id="wishName"></div>
+      <div style="flex:1"><label>VALUE ₹</label><input id="wishValue" type="number" inputmode="decimal"></div>
+    </div>
+    <div id="wishMsg"></div>
+    <div class="popRow">
+      <button class="popCancel" onclick="closeWish()">Cancel</button>
+      <button id="wishSave" onclick="saveWishUI()">Add</button>
+    </div>
+  </div>
+</div>
 </div>
 
 <div id="historyTab" style="display:none">
@@ -518,26 +560,30 @@ document.addEventListener('click',e=>{
 let openingBalancesCache={};
 
 function rupees(v){return '₹'+(Math.round(v*100)/100).toLocaleString('en-IN')}
-function wishCard(w,money,removable){
-  const short=Math.round((w.value-money)*100)/100, ok=short<=0;
-  const d=document.createElement('div'); d.className='checkCard '+(ok?'checkOk':'checkBad');
-  d.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:8px';
-  const t=document.createElement('div'); t.style.cssText='min-width:0;overflow-wrap:anywhere';
-  const n=document.createElement('b'); n.textContent=w.name+' — '+rupees(w.value);
-  const st=document.createElement('div'); st.textContent=ok?'✓ You can buy this':'Short by '+rupees(short);
-  t.append(n,st); d.append(t);
-  if(removable){
-    const x=document.createElement('button'); x.className='delbtn'; x.textContent='✕';
-    x.onclick=()=>{ if(confirm('Remove "'+w.name+'" from wishes?')) google.script.run.withSuccessHandler(loadWishes).deleteWish(w.name); };
-    d.append(x);
+function wishCard(w,money,editable){
+  const short=Math.max(0,Math.round((w.value-money)*100)/100), ok=short===0;
+  // green fills up like a battery: the share of the price covered by the balance
+  const pct=ok?100:Math.max(0,Math.min(99,money/w.value*100));
+  const d=document.createElement('div'); d.className='wishRow'+(ok?' full':'')+(editable?'':' plain');
+  d.style.setProperty('--fill',pct+'%');
+  const cell=(cls,text)=>{const c=document.createElement('span'); c.className=cls; c.textContent=text; d.append(c); return c;};
+  cell('wName',w.name);
+  cell('wShort',ok?'✓':rupees(short));
+  cell('wValue',rupees(w.value));
+  if(editable){
+    const act=cell('wAct','');
+    const btn=(text,title,fn)=>{const b=document.createElement('button'); b.className='delbtn'; b.textContent=text; b.title=title; b.setAttribute('aria-label',title); b.onclick=fn; act.append(b);};
+    btn('✎','Edit',()=>openWish(w));
+    btn('✕','Delete',()=>{ if(confirm('Remove "'+w.name+'" from wishes?')) google.script.run.withSuccessHandler(loadWishes).deleteWish(w.name); });
   }
   return d;
 }
 function loadWishes(){
   google.script.run.withSuccessHandler(r=>{
-    document.getElementById('wishMoney').textContent='Money for wishes (without HDFC): '+rupees(r.money);
+    document.getElementById('wishMoney').textContent='Balance: '+rupees(r.money);
     const list=document.getElementById('wishList'), top=document.getElementById('canBuyBox');
     list.innerHTML=''; top.innerHTML='';
+    document.getElementById('wishHead').style.display=r.wishes.length?'':'none';
     r.wishes.forEach(w=>list.append(wishCard(w,r.money,true)));
     const can=r.wishes.filter(w=>w.value<=r.money);
     if(can.length){
@@ -546,12 +592,25 @@ function loadWishes(){
     }
   }).getWishData();
 }
-function addWish(){
-  const n=document.getElementById('wishName'), v=document.getElementById('wishValue');
-  google.script.run.withSuccessHandler(m=>{
-    document.getElementById('wishMsg').textContent=m;
-    if(m==='Wish added'||m==='Price updated'){ n.value=''; v.value=''; loadWishes(); }
-  }).saveWish(n.value,v.value);
+let editingWish=null;
+function openWish(w){
+  editingWish=w?w.name:null;
+  document.getElementById('wishPopTitle').textContent=w?'Edit wish':'New wish';
+  document.getElementById('wishSave').textContent=w?'Save':'Add';
+  document.getElementById('wishName').value=w?w.name:'';
+  document.getElementById('wishValue').value=w?w.value:'';
+  document.getElementById('wishMsg').textContent='';
+  document.getElementById('wishPop').hidden=false;
+  document.getElementById('wishName').focus();
+}
+function closeWish(){ document.getElementById('wishPop').hidden=true; }
+function saveWishUI(){
+  const n=document.getElementById('wishName').value, v=document.getElementById('wishValue').value;
+  const run=google.script.run.withSuccessHandler(m=>{
+    if(m==='Wish added'||m==='Price updated'||m==='Wish updated'){ closeWish(); loadWishes(); }
+    else document.getElementById('wishMsg').textContent=m;
+  });
+  if(editingWish===null) run.saveWish(n,v); else run.editWish(editingWish,n,v);
 }
 function loadEntryBalances(){
   loadWishes();
@@ -756,7 +815,7 @@ function cancelEdit(){
   document.addEventListener('touchstart',e=>{
     const t=e.touches[0];
     // ignore two-finger gestures and swipes that begin on a field or the menu
-    start=(e.touches.length===1&&!e.target.closest('input,select,textarea,.tabs,#setMenu'))?{x:t.clientX,y:t.clientY,at:Date.now()}:null;
+    start=(e.touches.length===1&&!e.target.closest('input,select,textarea,.tabs,#setMenu,#wishPop'))?{x:t.clientX,y:t.clientY,at:Date.now()}:null;
   },{passive:true});
   document.addEventListener('touchcancel',()=>{start=null;},{passive:true});
   document.addEventListener('touchend',e=>{
