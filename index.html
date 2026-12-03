@@ -44,6 +44,11 @@ saveBudget:function(c,l){db.budgets[c]=l;return'Saved budget for '+c},
 getOpeningBalances:function(){return db.accounts.map(function(a){return{account:a,amount:db.opening[a]||0}})},
 saveOpeningBalance:function(a,v){db.opening[a]=Number(v)||0;return'Saved opening balance for '+a},
 getBalancesOnly:bal,
+getWishData:function(){var b=bal(),m=Object.keys(b).reduce(function(t,k){return k===HD?t:t+b[k]},0);return{money:m,wishes:db.wishes||[]}},
+saveWish:function(n,v){n=String(n).trim();v=Number(v);if(!n)return'Enter product name';if(!(v>0))return'Enter a value above 0';
+ db.wishes=db.wishes||[];var w=db.wishes.filter(function(x){return x.name.toUpperCase()===n.toUpperCase()})[0];
+ if(w){w.value=v;return'Price updated'}db.wishes.push({name:n,value:v});return'Wish added'},
+deleteWish:function(n){db.wishes=(db.wishes||[]).filter(function(x){return x.name!==n});return'Removed'},
 getSummary:function(m){var c={},e=0,i=0,t=0;db.entries.forEach(function(r){if(ym(r.date)!==m)return;
  if(r.type==='EXPENSE'){e+=r.amount;c[r.for]=(c[r.for]||0)+r.amount}else if(r.type==='INCOME')i+=r.amount;else if(r.type==='TRANSFER')t+=r.amount});
  var b=db.budgets;Object.keys(b).forEach(function(k){if(!(k in c))c[k]=0});
@@ -194,6 +199,7 @@ h3{text-align:center;margin-top:0}
 
 </div>
 <div class="sumBox" id="entryBalances"></div>
+<div id="canBuyBox"></div>
 <div id="editBanner">Editing SR <span id="editSr"></span>. Update or cancel below.</div>
 <div class="fieldRow">
   <div>
@@ -253,6 +259,16 @@ h3{text-align:center;margin-top:0}
 <button id="btn" onclick="save()">SUBMIT</button>
 <button id="cancelEdit" style="display:none" onclick="cancelEdit()">Cancel edit</button>
 <div id="msg"></div>
+</div>
+
+<div id="wishTab" style="display:none">
+<h3>Wishes</h3>
+<div class="sumItem" id="wishMoney"></div>
+<label>PRODUCT NAME</label><input id="wishName">
+<label>VALUE ₹</label><input id="wishValue" type="number" inputmode="decimal">
+<button onclick="addWish()">ADD WISH</button>
+<div id="wishMsg" style="margin-top:8px;font-weight:bold"></div>
+<div id="wishList"></div>
 </div>
 
 <div id="historyTab" style="display:none">
@@ -379,6 +395,7 @@ h3{text-align:center;margin-top:0}
 
 <div class="tabs">
   <div class="tabbtn active" id="tabEntryBtn" onclick="showTab('entry')">Entry</div>
+  <div class="tabbtn" id="tabWishBtn" onclick="showTab('wish')">Wishes</div>
   <div class="tabbtn" id="tabHistoryBtn" onclick="showTab('history')">History</div>
   <div class="tabbtn" id="tabSummaryBtn" onclick="showTab('summary')">Summary</div>
 </div>
@@ -421,7 +438,44 @@ function toggleTheme(){
 }
 let openingBalancesCache={};
 
+function rupees(v){return '₹'+(Math.round(v*100)/100).toLocaleString('en-IN')}
+function wishCard(w,money,removable){
+  const short=Math.round((w.value-money)*100)/100, ok=short<=0;
+  const d=document.createElement('div'); d.className='checkCard '+(ok?'checkOk':'checkBad');
+  d.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:8px';
+  const t=document.createElement('div'); t.style.cssText='min-width:0;overflow-wrap:anywhere';
+  const n=document.createElement('b'); n.textContent=w.name+' — '+rupees(w.value);
+  const st=document.createElement('div'); st.textContent=ok?'✓ You can buy this':'Short by '+rupees(short);
+  t.append(n,st); d.append(t);
+  if(removable){
+    const x=document.createElement('button'); x.className='delbtn'; x.textContent='✕';
+    x.onclick=()=>{ if(confirm('Remove "'+w.name+'" from wishes?')) google.script.run.withSuccessHandler(loadWishes).deleteWish(w.name); };
+    d.append(x);
+  }
+  return d;
+}
+function loadWishes(){
+  google.script.run.withSuccessHandler(r=>{
+    document.getElementById('wishMoney').textContent='Money for wishes (without HDFC): '+rupees(r.money);
+    const list=document.getElementById('wishList'), top=document.getElementById('canBuyBox');
+    list.innerHTML=''; top.innerHTML='';
+    r.wishes.forEach(w=>list.append(wishCard(w,r.money,true)));
+    const can=r.wishes.filter(w=>w.value<=r.money);
+    if(can.length){
+      const h=document.createElement('label'); h.textContent='WHAT I CAN BUY'; top.append(h);
+      can.forEach(w=>top.append(wishCard(w,r.money,false)));
+    }
+  }).getWishData();
+}
+function addWish(){
+  const n=document.getElementById('wishName'), v=document.getElementById('wishValue');
+  google.script.run.withSuccessHandler(m=>{
+    document.getElementById('wishMsg').textContent=m;
+    if(m==='Wish added'||m==='Price updated'){ n.value=''; v.value=''; loadWishes(); }
+  }).saveWish(n.value,v.value);
+}
 function loadEntryBalances(){
+  loadWishes();
   google.script.run.withSuccessHandler(bal=>{
     let html='';
     Object.keys(bal).forEach(a=>{
@@ -618,6 +672,9 @@ function cancelEdit(){
 }
 
 function showTab(name){
+  document.getElementById('wishTab').style.display = name==='wish'?'block':'none';
+  document.getElementById('tabWishBtn').classList.toggle('active', name==='wish');
+  if(name==='wish'||name==='entry') loadEntryBalances();
   document.getElementById('entryTab').style.display = name==='entry'?'block':'none';
   document.getElementById('historyTab').style.display = name==='history'?'block':'none';
   document.getElementById('summaryTab').style.display = name==='summary'?'block':'none';
