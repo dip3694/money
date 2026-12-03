@@ -91,9 +91,20 @@ document.addEventListener('DOMContentLoaded',function(){var bar=document.querySe
  function btn(t,title,fn){var s=document.createElement('span');s.textContent=t;s.title=title;s.style.cssText='font-size:20px;cursor:pointer;margin-left:10px;color:var(--accent)';s.onclick=fn;bar.appendChild(s)}
  btn('⬇','Download backup',function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));
   a.download='money-wishes-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove()});
- btn('⬆','Restore backup',function(){var i=document.createElement('input');i.type='file';i.accept='.json,application/json';
-  i.onchange=function(){var f=i.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{var d=JSON.parse(r.result);if(!d.entries||!d.accounts)throw 0;
-   if(!confirm('Replace ALL current data with this backup?'))return;localStorage.setItem(K,JSON.stringify(d));location.reload()}catch(e){alert('Not a valid backup file')}};r.readAsText(f)};i.click()});
+ btn('⬆','Restore backup',function(){var old=document.getElementById('restoreFile');if(old)old.remove();
+  var i=document.createElement('input');i.type='file';i.id='restoreFile';
+  // iPhone: the picker must be part of the page, and a type filter can grey out the backup file
+  i.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';document.body.appendChild(i);
+  i.onchange=function(){var f=i.files[0];if(!f)return;var r=new FileReader();
+   r.onerror=function(){alert('Could not read the file '+f.name)};
+   r.onload=function(){var d;try{d=JSON.parse(String(r.result).replace(/^\uFEFF/,''))}catch(e){d=null}
+    if(!d||!Array.isArray(d.entries)||!Array.isArray(d.accounts)){alert('"'+f.name+'" is not a Money & Wishes backup file');return}
+    if(!confirm('Replace ALL current data with this backup?\n'+d.entries.length+' entries, '+(d.wishes||[]).length+' wishes, '+(d.autopays||[]).length+' auto-pays'))return;
+    try{d.cats=d.cats||[];d.budgets=d.budgets||{};d.opening=d.opening||{};d.autopays=d.autopays||[];d.ids=d.ids||[];
+     localStorage.setItem(K,JSON.stringify(d))}catch(e){alert('Could not save the backup: '+e.message);return}
+    alert('Backup restored');location.reload()};
+   r.readAsText(f)};
+  i.click()});
 });
 }
 
