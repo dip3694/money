@@ -88,10 +88,11 @@ if(window===window.top){var wo=window.open;window.open=function(u){u=String(u||'
  return null}}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 document.addEventListener('DOMContentLoaded',function(){var bar=document.querySelector('.topBar');if(!bar)return;
- function btn(t,title,fn){var s=document.createElement('span');s.textContent=t;s.title=title;s.style.cssText='font-size:20px;cursor:pointer;margin-left:10px;color:var(--accent)';s.onclick=fn;bar.appendChild(s)}
- btn('⬇','Download backup',function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));
+ var menu=document.getElementById('setMenu');
+ function btn(t,title,fn){var s=document.createElement('button');s.className='setItem';s.title=title;s.innerHTML='<span>'+(title==='Download backup'?'Backup':'Restore')+'</span><span>'+t+'</span>';s.onclick=fn;menu.appendChild(s)}
+ btn('⬇︎','Download backup',function(){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(db)],{type:'application/json'}));
   a.download='money-wishes-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove()});
- btn('⬆','Restore backup',function(){var old=document.getElementById('restoreFile');if(old)old.remove();
+ btn('⬆︎','Restore backup',function(){var old=document.getElementById('restoreFile');if(old)old.remove();
   var i=document.createElement('input');i.type='file';i.id='restoreFile';
   // iPhone: the picker must be part of the page, and a type filter can grey out the backup file
   i.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';document.body.appendChild(i);
@@ -197,11 +198,61 @@ h3{text-align:center;margin-top:0}
 .topBar{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-bottom:14px}
 #pendingBadge{display:none;margin-right:auto;font-size:12px;color:#c0392b;cursor:pointer;font-weight:bold;background:var(--card);padding:8px 12px;border-radius:8px;border:1px solid var(--border)}
 .themeToggle{width:auto;margin:0;padding:8px 12px;font-size:13px;background:var(--card);color:var(--text);border:1px solid var(--border)}
+
+/* Apple style */
+:root{--bg:#f2f2f7;--text:#000;--card:#fff;--border:#d1d1d6;--border2:#e5e5ea;--accent:#007aff;--accent-bg:#e5f1ff;--accent-border:#cce4ff;--tab-bg:#fff}
+[data-theme="dark"]{--bg:#000;--text:#fff;--card:#1c1c1e;--border:#38383a;--border2:#2c2c2e;--accent:#0a84ff;--accent-bg:#10243d;--accent-border:#173a63;--tab-bg:#1c1c1e}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;padding-bottom:100px;min-height:100vh;box-sizing:border-box}
+h3{text-align:left;font-size:30px;font-weight:700;letter-spacing:-.5px;margin:0 0 6px}
+label{font-size:12px;font-weight:600;color:#6c6c70;letter-spacing:.3px}
+[data-theme="dark"] label{color:#98989f}
+input,select,textarea{border-radius:12px;padding:12px;font-family:inherit}
+button{border-radius:14px;font-weight:600;font-family:inherit}
+.sumItem,.checkCard,.balCard,.budRow,.apRow{border-radius:14px}
+.sumItem{padding:12px;background:var(--card)}
+.sumItem .val{font-size:20px}
+.accSection{background:var(--card);border:0;border-radius:14px}
+.accSection input,.accSection select,.accSection .budRow,.accSection .sumItem,.accSection .balCard,.accSection .apRow:not(.apPaid):not(.apUnpaid){background:var(--bg)}
+#historyTab .smallbtn{border-radius:20px}
+.tabs{border-top:1px solid var(--border2);padding:10px 14px calc(10px + env(safe-area-inset-bottom))}
+.topBar{position:relative;z-index:50;margin-bottom:8px}
+#gearBtn{width:40px;height:40px;margin:0;padding:0;border-radius:50%;font-size:22px;line-height:1;background:var(--card);color:var(--accent);border:1px solid var(--border2)}
+#setMenu{position:absolute;right:0;top:48px;width:250px;padding:8px;border-radius:18px;background:var(--card);border:1px solid var(--border2);box-shadow:0 12px 40px rgba(0,0,0,.25)}
+#setMenu[hidden]{display:none}
+.setItem{display:flex;justify-content:space-between;align-items:center;width:100%;margin:0;padding:12px 10px;font-size:16px;font-weight:400;background:none;color:var(--text);border:0;border-bottom:1px solid var(--border2);border-radius:0}
+.setItem:last-child{border-bottom:0}
+.setItem span:last-child{color:var(--accent);font-size:18px}
+.setLabel{font-size:12px;color:#8e8e93;padding:10px 10px 6px}
+#themeSeg{display:flex;gap:6px;padding-bottom:8px;border-bottom:1px solid var(--border2)}
+#themeSeg button{flex:1;margin:0;padding:8px 2px;font-size:11px;line-height:1.5;background:var(--bg);color:var(--text);border:2px solid transparent;border-radius:12px}
+#themeSeg button.on{border-color:var(--accent)}
+
+/* Liquid Glass */
+[data-theme="glass"]{--bg:rgba(255,255,255,.35);--text:#0b1230;--card:rgba(255,255,255,.45);--border:rgba(255,255,255,.75);--border2:rgba(255,255,255,.6);--accent:#0060df;--accent-bg:rgba(255,255,255,.5);--accent-border:rgba(255,255,255,.8);--tab-bg:rgba(255,255,255,.45)}
+html[data-theme="glass"]{min-height:100%;background:#fff}
+[data-theme="glass"] body{background:transparent}
+[data-theme="glass"] label,[data-theme="glass"] .sumItem .lbl,[data-theme="glass"] .setLabel{color:#2c355c}
+[data-theme="glass"] :is(input,select,textarea,.sumItem,.balCard,.budRow,.accSection,.apRow:not(.apPaid):not(.apUnpaid),#gearBtn,.delbtn,.editbtn){border:1px solid var(--border);box-shadow:inset 0 1px 1px rgba(255,255,255,.9),0 4px 16px rgba(40,50,120,.12);-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%)}
+[data-theme="glass"] .tabs{background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%)}
+[data-theme="glass"] #setMenu{background:rgba(255,255,255,.86);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%)}
+[data-theme="glass"] button:not(.setItem):not(.delbtn):not(.editbtn):not(.del):not(#gearBtn):not(#themeSeg button){background:linear-gradient(180deg,rgba(40,140,255,.95),rgba(0,96,223,.92));color:#fff;border:1px solid rgba(255,255,255,.6);box-shadow:inset 0 1px 1px rgba(255,255,255,.7),0 6px 18px rgba(0,80,200,.28)}
+[data-theme="glass"] :is(.checkOk,.apPaid){background:rgba(214,250,226,.75)!important;color:#0f5c2c!important}
+[data-theme="glass"] :is(.checkBad,.apUnpaid){background:rgba(255,224,222,.78)!important;color:#9d1c14!important}
+[data-theme="glass"]{--card:rgba(255,255,255,.7);--border:rgba(60,60,90,.14);--border2:rgba(60,60,90,.12);--tab-bg:#fff}
+[data-theme="glass"] :is(input,select,textarea,.sumItem,.balCard,.budRow,.accSection,.apRow:not(.apPaid):not(.apUnpaid),#gearBtn,.delbtn,.editbtn){background:linear-gradient(180deg,#fff,rgba(246,247,251,.85));box-shadow:inset 0 1px 1px #fff,inset 0 -2px 5px rgba(60,60,90,.07),0 6px 18px rgba(30,40,90,.11)}
 </style></head><body>
 <div class="topBar">
 <div id="pendingBadge" onclick="syncPending()">⏳ 0 waiting — tap to sync</div>
-<span title="Reload app" style="font-size:22px;line-height:1;cursor:pointer;color:var(--accent)" onclick="reloadApp()">↻</span>
-<button class="themeToggle" onclick="toggleTheme()" id="themeBtn" title="Toggle theme" style="font-size:15px;padding:6px 10px;background:none;border:0;color:var(--text)">●</button>
+<button id="gearBtn" title="Settings" aria-label="Settings" onclick="toggleSettings()">⚙︎</button>
+<div id="setMenu" hidden>
+  <button class="setItem" title="Reload app" onclick="toggleSettings();reloadApp()"><span>Reload</span><span>↻</span></button>
+  <div class="setLabel">Theme</div>
+  <div id="themeSeg">
+    <button data-t="light" onclick="setTheme('light')">☀️<br>Light</button>
+    <button data-t="dark" onclick="setTheme('dark')">🌙<br>Dark</button>
+    <button data-t="glass" onclick="setTheme('glass')">💧<br>Liquid Glass</button>
+  </div>
+</div>
 </div>
 
 <div id="entryTab">
@@ -430,25 +481,17 @@ function openEntry(sr){
   window.open(APP_URL+'?view=detail&sr='+encodeURIComponent(sr),'_blank');
 }
 
-(function initTheme(){
-  const saved=localStorage.getItem('mw_theme');
-  if(saved==='dark'){
-    document.documentElement.setAttribute('data-theme','dark');
-    document.getElementById('themeBtn').innerText='●';
-  }
-})();
-function toggleTheme(){
-  const isDark=document.documentElement.getAttribute('data-theme')==='dark';
-  if(isDark){
-    document.documentElement.removeAttribute('data-theme');
-    document.getElementById('themeBtn').innerText='●';
-    localStorage.setItem('mw_theme','light');
-  }else{
-    document.documentElement.setAttribute('data-theme','dark');
-    document.getElementById('themeBtn').innerText='●';
-    localStorage.setItem('mw_theme','dark');
-  }
+function setTheme(t){
+  if(t==='dark'||t==='glass') document.documentElement.setAttribute('data-theme',t);
+  else { t='light'; document.documentElement.removeAttribute('data-theme'); }
+  try{ localStorage.setItem('mw_theme',t); }catch(e){}
+  document.querySelectorAll('#themeSeg button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
 }
+function toggleSettings(){ const m=document.getElementById('setMenu'); m.hidden=!m.hidden; }
+document.addEventListener('click',e=>{
+  if(!e.target.closest('#setMenu,#gearBtn')) document.getElementById('setMenu').hidden=true;
+});
+(function(){ let t='light'; try{ t=localStorage.getItem('mw_theme')||'light'; }catch(e){} setTheme(t); })();
 let openingBalancesCache={};
 
 function rupees(v){return '₹'+(Math.round(v*100)/100).toLocaleString('en-IN')}
@@ -690,7 +733,7 @@ function cancelEdit(){
   document.addEventListener('touchstart',e=>{
     const t=e.touches[0];
     // ignore two-finger gestures and swipes that begin on a field or the menu
-    start=(e.touches.length===1&&!e.target.closest('input,select,textarea,.tabs'))?{x:t.clientX,y:t.clientY,at:Date.now()}:null;
+    start=(e.touches.length===1&&!e.target.closest('input,select,textarea,.tabs,#setMenu'))?{x:t.clientX,y:t.clientY,at:Date.now()}:null;
   },{passive:true});
   document.addEventListener('touchcancel',()=>{start=null;},{passive:true});
   document.addEventListener('touchend',e=>{
