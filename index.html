@@ -584,6 +584,7 @@ function loadWishes(){
     const list=document.getElementById('wishList'), top=document.getElementById('canBuyBox');
     list.innerHTML=''; top.innerHTML='';
     document.getElementById('wishHead').style.display=r.wishes.length?'':'none';
+    r.wishes.sort((a,b)=>a.value-b.value); // most filled on top, least at the bottom
     r.wishes.forEach(w=>list.append(wishCard(w,r.money,true)));
     const can=r.wishes.filter(w=>w.value<=r.money);
     if(can.length){
