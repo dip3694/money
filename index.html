@@ -59,14 +59,14 @@ getAutopays:function(){return db.autopays.map(function(a,i){return{row:i+2,accou
 saveAutopay:function(a,l,d,m,s){db.autopays.push({account:a,label:l,day:d,amount:m,startMonth:s});return'Auto-pay added'},
 updateAutopay:function(n,a,l,d,m,s){db.autopays[n-2]={account:a,label:l,day:d,amount:m,startMonth:s};return'Auto-pay updated'},
 deleteAutopay:function(n){db.autopays.splice(n-2,1);return'Deleted'},
-processAutopays:function(){var now=new Date(),today=now.getFullYear()+'-'+p2(now.getMonth()+1)+'-'+p2(now.getDate()),cur=today.slice(0,7),b=bal(),res=[],del=[];
+processAutopays:function(){var now=new Date(),today=now.getFullYear()+'-'+p2(now.getMonth()+1)+'-'+p2(now.getDate()),cur=today.slice(0,7),b=bal(),res=[],del=[],stop={};
  var items=db.autopays.map(function(a){var sm=a.startMonth||cur,y=+sm.split('-')[0],m=+sm.split('-')[1],dd=Math.min(Number(a.day),new Date(y,m,0).getDate());
   return{a:a,sm:sm,iso:sm+'-'+p2(dd),disp:p2(dd)+'-'+p2(m)+'-'+y}});
  items.sort(function(x,y){return x.iso<y.iso?-1:x.iso>y.iso?1:0});
  items.forEach(function(it){var a=it.a,st;
   if(today<it.iso)st='UPCOMING';
-  else if((b[a.account]||0)>=Number(a.amount)){db.entries.push({date:it.iso,amount:Number(a.amount),from:a.account,for:a.label,notes:'Auto-pay (auto-processed)',type:'EXPENSE'});b[a.account]-=Number(a.amount);del.push(a);return}
-  else st='UNPAID';
+  else if(!stop[a.account]&&(b[a.account]||0)>=Number(a.amount)){db.entries.push({date:it.iso,amount:Number(a.amount),from:a.account,for:a.label,notes:'Auto-pay (auto-processed)',type:'EXPENSE'});b[a.account]-=Number(a.amount);del.push(a);return}
+  else{st='UNPAID';stop[a.account]=true}
   res.push({it:it,st:st})});
  db.autopays=db.autopays.filter(function(a){return del.indexOf(a)<0});
  return res.map(function(r){var a=r.it.a;return{row:db.autopays.indexOf(a)+2,account:a.account,label:a.label,day:a.day,amount:a.amount,startMonth:r.it.sm,dueDateISO:r.it.iso,dueDateDisplay:r.it.disp,status:r.st}})},
@@ -172,8 +172,8 @@ tr.histRow:active{background:var(--card)}
 .apRow{display:flex;justify-content:space-between;align-items:center;background:var(--card);padding:8px 12px;border-radius:8px;margin-top:6px;font-size:13px}
 .apRow.apPaid{background:#1e3a2a;color:#8fd9a8}
 .apRow.apUnpaid{background:#3a1f1f;color:#f28b82}
-body:not([data-theme="dark"]) .apRow.apPaid{background:#e8f8ee;color:#1e7e42}
-body:not([data-theme="dark"]) .apRow.apUnpaid{background:#fdecea;color:#c0392b}
+:root:not([data-theme="dark"]) .apRow.apPaid{background:#e8f8ee;color:#1e7e42}
+:root:not([data-theme="dark"]) .apRow.apUnpaid{background:#fdecea;color:#c0392b}
 .addAp{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .addAp select,.addAp input{margin-top:0;flex:1;min-width:70px}
 .addAp button{width:100%;padding:10px 14px;margin-top:6px;font-size:13px}
@@ -394,10 +394,12 @@ h3{text-align:center;margin-top:0}
 </div>
 
 <div class="tabs">
-  <div class="tabbtn active" id="tabEntryBtn" onclick="showTab('entry')">Entry</div>
-  <div class="tabbtn" id="tabWishBtn" onclick="showTab('wish')">Wishes</div>
-  <div class="tabbtn" id="tabHistoryBtn" onclick="showTab('history')">History</div>
-  <div class="tabbtn" id="tabSummaryBtn" onclick="showTab('summary')">Summary</div>
+  <select id="navSel" aria-label="Choose screen" onchange="showTab(this.value)" style="margin:0;font-weight:bold;text-align:center;text-align-last:center">
+    <option value="entry">Entry</option>
+    <option value="wish">Wishes</option>
+    <option value="history">History</option>
+    <option value="summary">Summary</option>
+  </select>
 </div>
 
 <script>
@@ -672,15 +674,12 @@ function cancelEdit(){
 }
 
 function showTab(name){
+  document.getElementById('navSel').value=name;
   document.getElementById('wishTab').style.display = name==='wish'?'block':'none';
-  document.getElementById('tabWishBtn').classList.toggle('active', name==='wish');
   if(name==='wish'||name==='entry') loadEntryBalances();
   document.getElementById('entryTab').style.display = name==='entry'?'block':'none';
   document.getElementById('historyTab').style.display = name==='history'?'block':'none';
   document.getElementById('summaryTab').style.display = name==='summary'?'block':'none';
-  document.getElementById('tabEntryBtn').classList.toggle('active', name==='entry');
-  document.getElementById('tabHistoryBtn').classList.toggle('active', name==='history');
-  document.getElementById('tabSummaryBtn').classList.toggle('active', name==='summary');
   if(name==='history') loadHistory();
   if(name==='summary'){ loadAutopays(); loadOpeningBalances(); refreshAllLists(); }
 }
@@ -922,7 +921,8 @@ function loadOpeningBalances(){
 }
 function loadAutopays(){
   document.getElementById('apList').innerHTML='Checking...';
-  google.script.run.withSuccessHandler(rows=>{
+  google.script.run.withSuccessHandler(rows=>{ google.script.run.withSuccessHandler(balances=>{
+    const left=Object.assign({},balances), stopped={};
     const total=rows.reduce((s,r)=>s+(Number(r.amount)||0),0);
     document.getElementById('sumAutopayTotal').innerText='₹'+total.toFixed(0);
     if(!rows.length){document.getElementById('apList').innerHTML='<p style="font-size:13px;color:#666">No pending auto-pay.</p>';}
@@ -931,8 +931,12 @@ function loadAutopays(){
       rows.forEach(r=>{
         const unpaid=r.status==='UNPAID';
         const due=unpaid?'<span class="apDue">Due '+r.dueDateDisplay+'</span>':'Due '+r.dueDateDisplay;
-        const tag=unpaid?'<span class="apDue">✗ Insufficient balance</span>':'Upcoming';
-        html+='<div class="apRow '+(unpaid?'apUnpaid':'')+'"><span>'+r.account+' — '+r.label+' ('+due+') · '+tag+'</span>'
+        // balance is used up in list order: the first entry counts first
+        const need=Number(r.amount)||0, have=Math.round((left[r.account]||0)*100)/100;
+        const covered=!unpaid&&!stopped[r.account]&&need<=have;
+        if(covered) left[r.account]=have-need; else stopped[r.account]=true;
+        const tag=unpaid?'<span class="apDue">✗ Not paid</span>':covered?'✓ Balance available':'Upcoming';
+        html+='<div class="apRow '+(unpaid?'apUnpaid':covered?'apPaid':'')+'"><span>'+r.account+' — '+r.label+' ('+due+') · '+tag+'</span>'
             +'<span style="white-space:nowrap">₹'+r.amount+' '
             +'<button class="editbtn" title="Edit" onclick=\'startEditAutopay('+JSON.stringify(r)+')\'>✏️</button>'
             +'<button class="del" title="Delete" onclick="delAutopay('+r.row+')">🗑️</button></span></div>';
@@ -942,7 +946,7 @@ function loadAutopays(){
     // auto-pays that were converted into entries change balances/history
     loadEntryBalances();
     loadSummary();
-  }).processAutopays();
+  }).getBalancesOnly(); }).processAutopays();
 }
 let editingAutopayRow=null;
 function startEditAutopay(r){
