@@ -292,6 +292,22 @@ input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:20px}
 #wishMsg{color:#ff453a;font-size:13px;font-weight:600;margin-top:8px}
 .popRow button{margin-top:12px;font-size:16px;padding:12px}
 :root .popRow button.popCancel{background:#8e8e93!important}
+
+/* book page turn on swipe */
+html.turn-next .tabs,html.turn-back .tabs{view-transition-name:navbar}
+html.turn-next .topBar,html.turn-back .topBar{view-transition-name:topbar}
+::view-transition-group(navbar),::view-transition-group(topbar){z-index:5}
+html:is(.turn-next,.turn-back)::view-transition-group(root){perspective:1600px;animation-duration:.6s}
+html:is(.turn-next,.turn-back)::view-transition-image-pair(root){transform-style:preserve-3d;isolation:auto}
+html:is(.turn-next,.turn-back)::view-transition-old(root),html:is(.turn-next,.turn-back)::view-transition-new(root){mix-blend-mode:normal;transform-origin:left center;backface-visibility:hidden;animation:none}
+/* forward: the current page lifts and turns away, showing the next one under it */
+html.turn-next::view-transition-old(root){z-index:2;animation:pageOut .6s cubic-bezier(.45,.05,.35,1) both}
+html.turn-next::view-transition-new(root){z-index:1}
+/* back: the previous page turns back over the current one */
+html.turn-back::view-transition-old(root){z-index:1}
+html.turn-back::view-transition-new(root){z-index:2;animation:pageIn .6s cubic-bezier(.45,.05,.35,1) both}
+@keyframes pageOut{from{transform:rotateY(0);filter:brightness(1);box-shadow:0 0 0 rgba(0,0,0,0)}to{transform:rotateY(-100deg);filter:brightness(.65);box-shadow:24px 0 40px rgba(0,0,0,.45)}}
+@keyframes pageIn{from{transform:rotateY(-100deg);filter:brightness(.65);box-shadow:24px 0 40px rgba(0,0,0,.45)}to{transform:rotateY(0);filter:brightness(1);box-shadow:0 0 0 rgba(0,0,0,0)}}
 </style></head><body>
 <div class="topBar">
 <div id="pendingBadge" onclick="syncPending()">⏳ 0 waiting — tap to sync</div>
@@ -810,6 +826,17 @@ function cancelEdit(){
   document.getElementById('date').valueAsDate=new Date();
 }
 
+// swipe animation: the screen turns like a book page, hinged on the left edge
+let pageTurn=null;
+function turnPage(name,forward){
+  const go=()=>{ showTab(name); window.scrollTo(0,0); };
+  if(!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches){ go(); return; }
+  const root=document.documentElement;
+  root.classList.remove('turn-next','turn-back');
+  root.classList.add(forward?'turn-next':'turn-back');
+  const vt=pageTurn=document.startViewTransition(go);
+  vt.finished.finally(()=>{ if(pageTurn===vt) root.classList.remove('turn-next','turn-back'); });
+}
 (function initSwipe(){
   const order=['entry','wish','history','summary'];
   let start=null;
@@ -825,7 +852,7 @@ function cancelEdit(){
     start=null;
     if(ms>700||Math.abs(dx)<70||Math.abs(dx)<2*Math.abs(dy)) return;
     const next=order.indexOf(document.getElementById('navSel').value)+(dx<0?1:-1);
-    if(next>=0&&next<order.length){ showTab(order[next]); window.scrollTo(0,0); }
+    if(next>=0&&next<order.length) turnPage(order[next], dx<0);
   },{passive:true});
 })();
 
