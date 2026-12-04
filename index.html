@@ -354,6 +354,9 @@ html .apRow.apCols{padding:6px;font-size:12px;margin-top:4px}
 .apCols .apDue{color:#d9362b;font-weight:700}
 .apBtns{display:flex;justify-content:flex-end;gap:2px}
 html .apRow .apBtns button{width:25px;height:27px;margin:0;padding:0;font-size:12px}
+/* theme picker: icons only, in one row */
+html #themeSeg{flex-wrap:nowrap;gap:4px}
+html #themeSeg button{flex:1 1 0;min-width:0;height:42px;padding:0;font-size:20px;line-height:1}
 </style></head><body>
 <div class="topBar">
 <div id="pendingBadge" onclick="syncPending()">⏳ 0 waiting — tap to sync</div>
@@ -362,11 +365,11 @@ html .apRow .apBtns button{width:25px;height:27px;margin:0;padding:0;font-size:1
   <button class="setItem" title="Reload app" onclick="toggleSettings();reloadApp()"><span>Reload</span><span>↻</span></button>
   <div class="setLabel">Theme</div>
   <div id="themeSeg">
-    <button data-t="light" onclick="setTheme('light')">☀️<br>Light</button>
-    <button data-t="dark" onclick="setTheme('dark')">🌙<br>Dark</button>
-    <button data-t="glass" onclick="setTheme('glass')">💧<br>Glass Light</button>
-    <button data-t="glassdark" onclick="setTheme('glassdark')">🌌<br>Glass Dark</button>
-    <button data-t="book" onclick="setTheme('book')">📖<br>Old Book</button>
+    <button data-t="light" onclick="setTheme('light')" title="Light" aria-label="Light">☀️</button>
+    <button data-t="dark" onclick="setTheme('dark')" title="Dark" aria-label="Dark">🌙</button>
+    <button data-t="glass" onclick="setTheme('glass')" title="Glass Light" aria-label="Glass Light">💧</button>
+    <button data-t="glassdark" onclick="setTheme('glassdark')" title="Glass Dark" aria-label="Glass Dark">🌌</button>
+    <button data-t="book" onclick="setTheme('book')" title="Old Book" aria-label="Old Book">📖</button>
   </div>
 </div>
 </div>
