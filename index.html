@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html><head><base target="_top"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Money &amp; Wishes"><title>Money &amp; Wishes</title><script>
+<html><head><base target="_top"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Money &amp; Wishes"><title>Money &amp; Wishes</title><script>
 function installShim(){
 var HD='HDFC',LIM=8000,K='mw_db';
 function load(){var d=null;try{d=JSON.parse(localStorage.getItem(K))}catch(e){}return d||{entries:[],accounts:['HDFC','CASH'],cats:['FOOD','BILLS','TRAVEL','OTHER'],budgets:{},opening:{},autopays:[],ids:[]}}
@@ -308,6 +308,52 @@ html.turn-back::view-transition-old(root){z-index:1}
 html.turn-back::view-transition-new(root){z-index:2;animation:pageIn .6s cubic-bezier(.45,.05,.35,1) both}
 @keyframes pageOut{from{transform:rotateY(0);filter:brightness(1);box-shadow:0 0 0 rgba(0,0,0,0)}to{transform:rotateY(-100deg);filter:brightness(.65);box-shadow:24px 0 40px rgba(0,0,0,.45)}}
 @keyframes pageIn{from{transform:rotateY(-100deg);filter:brightness(.65);box-shadow:24px 0 40px rgba(0,0,0,.45)}to{transform:rotateY(0);filter:brightness(1);box-shadow:0 0 0 rgba(0,0,0,0)}}
+
+/* Old Book: parchment, brown ink, old serif type */
+#themeSeg{flex-wrap:wrap}
+#themeSeg button{flex:1 0 30%}
+[data-theme="book"]{--bg:#f3e6c8;--text:#3b2a1a;--card:#f8eed6;--border:#8b6b43;--border2:#b89b6c;--accent:#7a2e1d;--accent-bg:#ead7ad;--accent-border:#b89b6c;--tab-bg:#f3e6c8;--serif:"IM Fell English","Hoefler Text",Baskerville,"Palatino",Georgia,serif;color-scheme:light}
+html[data-theme="book"]{min-height:100%;background:#efe0bd}
+/* aged paper: foxing spots, darker edges and the shadow of the spine */
+html[data-theme="book"]::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(80,45,15,.38),rgba(80,45,15,.08) 14px,transparent 34px),radial-gradient(circle at 78% 18%,rgba(140,95,40,.16) 0,transparent 14%),radial-gradient(circle at 12% 66%,rgba(140,95,40,.14) 0,transparent 18%),radial-gradient(circle at 64% 82%,rgba(140,95,40,.11) 0,transparent 12%),radial-gradient(ellipse at center,#f6ebcd 45%,#ddc592 100%)}
+[data-theme="book"] body{background:transparent;font-family:var(--serif)}
+[data-theme="book"] :is(input,select,textarea,button,label,h3,span,div,b){font-family:var(--serif)}
+[data-theme="book"] label,[data-theme="book"] .sumItem .lbl,[data-theme="book"] .setLabel,[data-theme="book"] .wishHead{color:#6b4c2c;font-family:"IM Fell English SC","Hoefler Text",Baskerville,Georgia,serif;font-size:14px;font-weight:400;font-variant:small-caps;letter-spacing:.6px}
+[data-theme="book"] h3{text-align:center;font-weight:400;font-style:italic;border-bottom:3px double var(--border);padding-bottom:6px;margin-bottom:12px}
+[data-theme="book"] :is(input,select,textarea){background:rgba(255,250,235,.55);border:1px solid var(--border);border-radius:3px;color:var(--text);font-size:17px}
+[data-theme="book"] :is(.sumItem,.balCard,.budRow,.accSection,.apRow,.wishRow,.checkCard){border-radius:3px;border:1px solid var(--border2);box-shadow:0 1px 4px rgba(80,45,15,.18)}
+[data-theme="book"] :is(.sumItem,.balCard,.budRow,.accSection,.apRow:not(.apPaid):not(.apUnpaid)){background:rgba(255,248,228,.6)}
+[data-theme="book"] :is(.sumItem .val){color:var(--accent)}
+[data-theme="book"] button:not(.setItem):not(.delbtn):not(.editbtn):not(.del):not(#gearBtn):not(#themeSeg button){background:#6e2a1b;color:#f8ecd0;border:3px double #d9bd85;border-radius:4px;letter-spacing:1px}
+[data-theme="book"] :is(.delbtn,.editbtn,#gearBtn){background:#f8eed6;color:var(--accent);border:1px solid var(--border);border-radius:3px}
+[data-theme="book"] #gearBtn,[data-theme="book"] #wishPlus{border-radius:50%}
+[data-theme="book"] .tabs{background:#ead7ad;border-top:3px double var(--border)}
+[data-theme="book"] :is(#setMenu,.popCard){background:#f6ead0;border:3px double var(--border);border-radius:6px}
+[data-theme="book"] .setItem{background:none;font-size:18px}
+[data-theme="book"] #themeSeg button{border-radius:4px}
+:root[data-theme="book"] .wishRow{background:linear-gradient(90deg,rgba(94,125,52,.42) var(--fill),transparent var(--fill)),rgba(255,248,228,.6);font-size:16px}
+:root[data-theme="book"] .wishRow.full{border-color:#4f6b2a}
+:root[data-theme="book"] .wishRow.full .wShort{color:#3f5a1c}
+:root[data-theme="book"] :is(.checkOk,.apPaid){background:rgba(94,125,52,.28)!important;color:#2f4515!important}
+:root[data-theme="book"] :is(.checkBad,.apUnpaid){background:rgba(150,50,30,.16)!important;color:#7a2111!important}
+html[data-theme="book"] #wishPlus{border-radius:50%!important}
+html[data-theme="book"] #entryBalances .sumItem{border-radius:3px}
+
+/* auto-pay rows fill like the wish rows */
+html .apRow.apBar{border:1px solid var(--border2);background:linear-gradient(90deg,rgba(52,199,89,.38) var(--fill),transparent var(--fill)),var(--bg)!important;color:var(--text)}
+html .apRow.apBar.full{border-color:#34c759}
+html[data-theme="book"] .apRow.apBar{background:linear-gradient(90deg,rgba(94,125,52,.42) var(--fill),transparent var(--fill)),rgba(255,248,228,.6)!important}
+html[data-theme="book"] .apRow.apBar.full{border-color:#4f6b2a}
+
+/* auto-pay as one compact line: bank, for, date, short, amount */
+.apCols{display:grid!important;grid-template-columns:30px minmax(0,1fr) 58px 46px 46px 52px;gap:4px;align-items:center}
+.apCols>span:nth-child(4),.apCols>span:nth-child(5){text-align:right}
+.apHead{padding:6px 7px 0;font-size:10px;font-weight:600;color:#8e8e93}
+html .apRow.apCols{padding:6px;font-size:12px;margin-top:4px}
+.apCols .apFor{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.apCols .apDue{color:#d9362b;font-weight:700}
+.apBtns{display:flex;justify-content:flex-end;gap:2px}
+html .apRow .apBtns button{width:25px;height:27px;margin:0;padding:0;font-size:12px}
 </style></head><body>
 <div class="topBar">
 <div id="pendingBadge" onclick="syncPending()">⏳ 0 waiting — tap to sync</div>
@@ -320,6 +366,7 @@ html.turn-back::view-transition-new(root){z-index:2;animation:pageIn .6s cubic-b
     <button data-t="dark" onclick="setTheme('dark')">🌙<br>Dark</button>
     <button data-t="glass" onclick="setTheme('glass')">💧<br>Glass Light</button>
     <button data-t="glassdark" onclick="setTheme('glassdark')">🌌<br>Glass Dark</button>
+    <button data-t="book" onclick="setTheme('book')">📖<br>Old Book</button>
   </div>
 </div>
 </div>
@@ -562,7 +609,7 @@ function setTheme(t){
   if(t==='glassdark'){ root.setAttribute('data-theme','glass'); root.setAttribute('data-tone','dark'); }
   else {
     root.removeAttribute('data-tone');
-    if(t==='dark'||t==='glass') root.setAttribute('data-theme',t);
+    if(t==='dark'||t==='glass'||t==='book') root.setAttribute('data-theme',t);
     else { t='light'; root.removeAttribute('data-theme'); }
   }
   try{ localStorage.setItem('mw_theme',t); }catch(e){}
@@ -1110,18 +1157,25 @@ function loadAutopays(){
     document.getElementById('sumAutopayTotal').innerText='₹'+total.toFixed(0);
     if(!rows.length){document.getElementById('apList').innerHTML='<p style="font-size:13px;color:#666">No pending auto-pay.</p>';}
     else{
-      let html='';
+      let html='<div class="apCols apHead"><span>BANK</span><span>FOR</span><span>DT</span><span>SHORT</span><span>AMT</span><span></span></div>';
+      // bank is shown by its first letter; three letters if two banks share it
+      const banks=Object.keys(balances);
+      const bankCode=n=>banks.some(b=>b!==n&&b.charAt(0)===String(n).charAt(0))?String(n).slice(0,3):String(n).charAt(0);
       rows.forEach(r=>{
         const unpaid=r.status==='UNPAID';
-        const due=unpaid?'<span class="apDue">Due '+r.dueDateDisplay+'</span>':'Due '+r.dueDateDisplay;
         // balance is used up in list order: the first entry counts first
         const need=Number(r.amount)||0, have=Math.round((left[r.account]||0)*100)/100;
-        const covered=!unpaid&&!stopped[r.account]&&need<=have;
+        const blocked=!!stopped[r.account];
+        const covered=!unpaid&&!blocked&&need<=have;
+        // battery fill: only the first date that falls short gets the leftover; later dates stay empty
+        const pct=covered?100:blocked||need<=0?0:Math.max(0,Math.min(99,have/need*100));
         if(covered) left[r.account]=have-need; else stopped[r.account]=true;
-        const tag=unpaid?'<span class="apDue">✗ Not paid</span>':covered?'✓ Balance available':'Upcoming';
-        html+='<div class="apRow '+(unpaid?'apUnpaid':covered?'apPaid':'')+'"><span>'+r.account+' — '+r.label+' ('+due+') · '+tag+'</span>'
-            +'<span style="white-space:nowrap">₹'+r.amount+' '
-            +'<button class="editbtn" title="Edit" onclick=\'startEditAutopay('+JSON.stringify(r)+')\'>✏️</button>'
+        const short=covered?'✓':String(Math.round((need-(blocked?0:Math.max(0,Math.min(have,need))))*100)/100);
+        const iso=String(r.dueDateISO), dt=iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(2,4);
+        html+='<div class="apRow apBar apCols'+(covered?' full':'')+'" style="--fill:'+pct+'%">'
+            +'<span title="'+r.account+'">'+bankCode(r.account)+'</span><span class="apFor">'+r.label+'</span>'
+            +'<span'+(unpaid?' class="apDue" title="Not paid"':'')+'>'+dt+'</span><span>'+short+'</span><span>'+r.amount+'</span>'
+            +'<span class="apBtns"><button class="editbtn" title="Edit" onclick=\'startEditAutopay('+JSON.stringify(r)+')\'>✏️</button>'
             +'<button class="del" title="Delete" onclick="delAutopay('+r.row+')">🗑️</button></span></div>';
       });
       document.getElementById('apList').innerHTML=html;
