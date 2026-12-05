@@ -426,6 +426,7 @@ html body #plusMenu button.plusItem{width:140px!important;margin:0!important;pad
 <div class="topBar">
 <div id="pendingBadge" onclick="syncPending()">⏳ 0 waiting — tap to sync</div>
 <div class="sumHead" hidden><h3>Summary</h3><button id="orderBtn" onclick="toggleOrder()">⇅ Rearrange</button></div>
+<div class="sumHead" id="histHead" hidden><h3>History</h3><button id="csvBtn" type="button" title="Export CSV" aria-label="Export CSV">📄</button></div>
 <button id="reloadBtn" title="Reload app" aria-label="Reload app" onclick="reloadApp()">↻</button>
 <button id="gearBtn" title="Settings" aria-label="Settings" onclick="toggleSettings()">⚙︎</button>
 <div id="setMenu" hidden>
@@ -529,10 +530,6 @@ html body #plusMenu button.plusItem{width:140px!important;margin:0!important;pad
 </div>
 
 <div id="historyTab" style="display:none">
-<div style="position:relative">
-<h3 style="margin:0">History</h3>
-<button class="smallbtn" style="width:auto;margin:0;position:absolute;right:0;top:50%;transform:translateY(-50%)" onclick="exportCSV()">Export CSV</button>
-</div>
 <div class="fieldRow">
   <div style="flex:1">
     <label>VIEW BY</label>
@@ -601,6 +598,8 @@ html body #plusMenu button.plusItem{width:140px!important;margin:0!important;pad
 <summary><span class="accTitle">Category &amp; Budgets</span><span class="accTotal" id="sumBudgetTotal"></span></summary>
 <div class="accSection-body">
 <div class="sumItem" id="totalBudgetBox" style="margin-bottom:10px"></div>
+<div class="catTools"><button id="catEditBtn" type="button">✏️ Edit</button></div>
+<div id="catAddRow" hidden><input id="catAddIn" placeholder="New category name"><button id="catAddBtn" type="button">Add</button></div>
 <div class="addBudget">
   <select id="budCat"></select>
   <input id="budLimit" type="number" placeholder="Limit ₹">
@@ -1671,6 +1670,48 @@ function add(){var m=document.getElementById('setMenu');if(!m||document.getEleme
  var after=m.querySelector('[title="Restore backup"]');
  if(after){after.insertAdjacentElement('afterend',e1);e1.insertAdjacentElement('afterend',e2)}else{m.appendChild(e1);m.appendChild(e2)}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',add);else add();
+}catch(e){}})();
+</script>
+<style>
+#csvBtn{width:40px!important;height:40px!important;padding:0!important;margin:0!important;font-size:20px!important;border-radius:12px!important;background:var(--card)!important;color:var(--accent)!important;border:1px solid var(--border)!important}
+.setIcons{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:8px 4px}
+.setIcons .setItem{width:46px!important;height:46px!important;padding:0!important;justify-content:center!important;border:1px solid var(--border)!important;border-radius:12px!important;font-size:22px!important;color:var(--accent);background:var(--bg)!important}
+.setIcons .setItem span:first-child{display:none}
+.setIcons .setItem span:last-child{font-size:22px}
+.catTools{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+#catEditBtn,#catAddBtn{width:auto!important;margin:0!important;padding:8px 14px!important;font-size:14px!important;border-radius:16px!important}
+#catAddRow{display:flex;gap:8px;margin-bottom:10px}#catAddRow[hidden]{display:none}
+#catAddRow input{flex:1;margin:0}
+</style>
+<script>
+(function(){try{
+var $=function(i){return document.getElementById(i)};
+/* History: title + CSV symbol live in the header */
+var cb=$('csvBtn');if(cb)cb.onclick=function(){exportCSV()};
+var _st=showTab;showTab=function(n){_st(n);var h=$('histHead');if(h)h.hidden=n!=='history'};
+var h0=$('histHead');if(h0)h0.hidden=$('navSel').value!=='history';
+/* Rearrange: symbol only, inside settings */
+setOrdering=function(on){$('summaryTab').classList.toggle('ordering',on);$('orderBtn').textContent=on?'✔︎':'⇅';if(on)sumSections().forEach(function(d){d.open=false})};
+/* PIN: symbol only, dimmed when off */
+pinState=function(){var s=$('pinState');if(!s)return;var on=!!pinData();s.textContent='🔑';s.style.opacity=on?'1':'.4';if(s.parentNode)s.parentNode.title='PIN lock: '+(on?'On':'Off')};
+function org(){var m=$('setMenu');if(!m)return;var box=m.querySelector('.setIcons');
+ if(!box){box=document.createElement('div');box.className='setIcons';var th=m.querySelector('#themeSeg');if(th)th.insertAdjacentElement('afterend',box);else m.appendChild(box)}
+ var ob=$('orderBtn');
+ if(ob&&ob.parentNode!==box){ob.className='setItem';ob.title='Rearrange summary';ob.setAttribute('aria-label','Rearrange summary');ob.textContent='⇅';
+  ob.onclick=function(){m.hidden=true;if($('summaryTab').style.display==='none')showTab('summary');toggleOrder()};box.appendChild(ob)}
+ Array.prototype.slice.call(m.querySelectorAll(':scope > .setItem')).forEach(function(b){b.setAttribute('aria-label',b.title||'');box.appendChild(b)});
+ pinState()}
+var m0=$('setMenu');if(m0)new MutationObserver(org).observe(m0,{childList:true});
+document.addEventListener('DOMContentLoaded',org);window.addEventListener('load',org);org();
+/* Category & Budgets: Edit mode (add / remove categories; pencil edits the budget) */
+var editing=false;
+function deco(){var box=$('catBox');if(!box)return;box.querySelectorAll('.budRow').forEach(function(r){var o=r.querySelector('.mwDel');if(o)o.remove();if(!editing)return;
+ var nm=r.firstElementChild.textContent,b=document.createElement('button');b.className='delbtn mwDel';b.title='Remove category';b.textContent='🗑️';
+ b.onclick=function(){removeCatUI(nm);setTimeout(loadSummary,400)};r.lastElementChild.appendChild(b)})}
+var cbx=$('catBox');if(cbx)new MutationObserver(deco).observe(cbx,{childList:true});
+var eb=$('catEditBtn');if(eb)eb.onclick=function(){editing=!editing;eb.textContent=editing?'✔︎ Done':'✏️ Edit';$('catAddRow').hidden=!editing;deco()};
+var ab=$('catAddBtn');if(ab)ab.onclick=function(){var i=$('catAddIn'),n=i.value.trim();if(!n){alert('Enter a category name');return}
+ google.script.run.withSuccessHandler(function(m){if(m!=='Added'){alert(m);return}i.value='';try{refreshAllLists()}catch(e){}loadSummary()}).addCategory(n)};
 }catch(e){}})();
 </script>
 </body></html>
