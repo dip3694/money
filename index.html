@@ -346,7 +346,8 @@ html[data-theme="book"] .topBar #reloadBtn{background:#f8eed6!important;color:va
 #apAccount,#apLabel,#apDate,#apAmount{flex:1 1 40%!important;min-width:0!important}
 /* first-screen reminders and quick add */
 .note{margin-top:8px;padding:9px 12px;border-radius:12px;font-size:13px;font-weight:600;background:rgba(255,159,10,.18);border:1px solid rgba(255,159,10,.55)}
-.note.tap{cursor:pointer}
+.note.withBtn{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left}
+html body .note button.noteBtn{flex:none!important;width:auto!important;margin:0!important;padding:6px 14px!important;font-size:13px!important;border-radius:16px!important;background:var(--accent)!important;color:#fff!important;border:0!important;box-shadow:none!important;letter-spacing:0!important}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 html body .chips button.chip{width:auto!important;margin:0!important;padding:8px 12px!important;font-size:13px!important;border-radius:20px!important;background:var(--card)!important;color:var(--text)!important;border:1px solid var(--border)!important;box-shadow:none!important;letter-spacing:0!important}
 /* wishes: four actions in a small square */
@@ -396,7 +397,6 @@ html .wishRow:not(.plain){padding-top:6px;padding-bottom:6px}
 
 <div id="entryTab">
 <div class="sumBox" id="entryBalances"></div>
-<div id="homeNotes"></div>
 <div id="quickBox"></div>
 <div id="editBanner">Editing SR <span id="editSr"></span>. Update or cancel below.</div>
 <div class="fieldRow">
@@ -457,6 +457,7 @@ html .wishRow:not(.plain){padding-top:6px;padding-bottom:6px}
 <button id="btn" onclick="save()">SUBMIT</button>
 <button id="cancelEdit" style="display:none" onclick="cancelEdit()">Cancel edit</button>
 <div id="msg"></div>
+<div id="homeNotes"></div>
 <div id="canBuyBox"></div>
 </div>
 
@@ -1350,12 +1351,22 @@ function backupText(){const d=backupAge(); return d===null?'No backup yet':d===0
 function loadHome(){
   google.script.run.withSuccessHandler(h=>{
     const notes=$id('homeNotes'), quick=$id('quickBox'); notes.innerHTML=''; quick.innerHTML='';
-    h.alerts.forEach(a=>notes.append(make('div','note',a.account+' short '+rupees(a.short)+' for '+a.label+' on '+a.iso.slice(8,10)+'/'+a.iso.slice(5,7))));
+    // a hidden warning stays hidden until its amount or date changes
+    const keys=h.alerts.map(a=>JSON.stringify([a.account,a.label,a.iso,a.short]));
+    let hidden=[]; try{ hidden=JSON.parse(store.get('mw_hidden'))||[]; }catch(e){}
+    h.alerts.forEach((a,i)=>{
+      if(hidden.includes(keys[i])) return;
+      const n=make('div','note withBtn'), b=make('button','noteBtn','Hide');
+      b.onclick=()=>{ store.set('mw_hidden',JSON.stringify(hidden.filter(k=>keys.includes(k)).concat(keys[i]))); loadHome(); };
+      n.append(make('span','',a.account+' short '+rupees(a.short)+' for '+a.label+' on '+a.iso.slice(8,10)+'/'+a.iso.slice(5,7)),b);
+      notes.append(n);
+    });
     const age=backupAge();
     if(h.hasData&&(age===null||age>=7)){
-      const b=make('div','note tap',backupText()+'. Tap to back up.');
+      const n=make('div','note withBtn'), b=make('button','noteBtn','Backup');
       b.onclick=()=>{ const m=document.querySelector('[title="Download backup"]'); if(m) m.click(); };
-      notes.append(b);
+      n.append(make('span','',backupText()),b);
+      notes.append(n);
     }
     if(h.quick.length){
       quick.append(make('label','','QUICK ADD'));
