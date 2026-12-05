@@ -113,7 +113,7 @@ document.addEventListener('DOMContentLoaded',function(){var bar=document.querySe
 });
 }
 
-var DETAIL="<!DOCTYPE html>\n<html><head><base target=\"_top\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<style>\n:root{--bg:#fff;--text:#111;--card:#f5f7fb;--border:#ddd;--accent:#1a73e8}\n[data-theme=\"dark\"]{--bg:#121212;--text:#e8e8e8;--card:#1e1e1e;--border:#333;--accent:#5b9bf5}\nbody{font-family:sans-serif;padding:14px;max-width:420px;margin:auto;background:var(--bg);color:var(--text)}\nh3{text-align:center;margin-top:0}\nlabel{display:block;margin-top:12px;font-weight:bold;font-size:14px}\ninput,select{width:100%;padding:10px;font-size:16px;box-sizing:border-box;margin-top:4px;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:6px}\n.row{display:flex;justify-content:space-between;gap:12px;background:var(--card);padding:12px 14px;border-radius:8px;margin-top:8px;font-size:15px}\n.row span:first-child{font-weight:bold;color:var(--accent)}\n.row span:last-child{text-align:right;word-break:break-word}\n.exp{color:#c0392b}.trf{color:#2980b9}.inc{color:#27ae60}\n.fieldRow{display:flex;gap:10px}\n.fieldRow>div{flex:1;min-width:0}\n.btns{display:flex;gap:8px;margin-top:18px}\n.btns button,.fbtn{flex:1;padding:14px;font-size:16px;color:#fff;border:0;border-radius:8px;margin:0}\n.bEdit,.bDel{font-size:22px}\n.bEdit{background:#27ae60}.bDel{background:#e74c3c}.bClose{background:#999}.bSave{background:var(--accent)}\nbutton:disabled{opacity:.6}\n#msg{margin-top:12px;font-weight:bold;color:green;text-align:center}\n<\/style><\/head><body>\n<h3>Entry __SRH__<\/h3>\n<div id=\"view\">Loading...<\/div>\n\n<div id=\"editBox\" style=\"display:none\">\n  <div class=\"fieldRow\">\n    <div><label>TYPE<\/label>\n      <select id=\"type\" onchange=\"toggleType()\"><option>EXPENSE<\/option><option>INCOME<\/option><option>TRANSFER<\/option><\/select><\/div>\n    <div><label>DATE<\/label><input type=\"date\" id=\"date\"><\/div>\n  <\/div>\n  <label>AMOUNT<\/label><input type=\"number\" id=\"amount\" inputmode=\"decimal\">\n  <div class=\"fieldRow\" id=\"accountForRow\">\n    <div><label id=\"accountLabel\">FROM<\/label><select id=\"account\"><\/select><\/div>\n    <div><label id=\"forLabel\">FOR<\/label><select id=\"for\"><\/select><\/div>\n  <\/div>\n  <div class=\"fieldRow\" id=\"transferRow\" style=\"display:none\">\n    <div><label>FROM<\/label><select id=\"from\"><\/select><\/div>\n    <div><label>TO<\/label><select id=\"to\"><\/select><\/div>\n  <\/div>\n  <label>NOTES<\/label><input id=\"notes\">\n  <div class=\"btns\">\n    <button class=\"bSave\" id=\"saveBtn\" onclick=\"saveEdit()\">UPDATE<\/button>\n    <button class=\"bClose\" onclick=\"cancelEdit()\">Cancel<\/button>\n  <\/div>\n<\/div>\n\n<div class=\"btns\" id=\"mainBtns\" style=\"display:none\">\n  <button class=\"bEdit\" title=\"Edit\" onclick=\"startEdit()\">\u270f\ufe0f<\/button>\n  <button class=\"bDel\" id=\"delBtn\" title=\"Delete\" onclick=\"delEntry()\">\ud83d\uddd1\ufe0f<\/button>\n  <button class=\"bClose\" onclick=\"closeTab()\">Close<\/button>\n<\/div>\n<div id=\"msg\"><\/div>\n\n<script>\ntry{ if(/dark/.test(localStorage.getItem('mw_theme'))) document.documentElement.setAttribute('data-theme','dark'); }catch(e){}\nconst SR = __SRJ__;\nlet entry=null, listsLoaded=false;\n\nfunction esc(x){ return String(x==null?'':x).replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c])); }\nfunction line(k,v,html){ return '<div class=\"row\"><span>'+k+'<\/span><span>'+(html||esc(v||'-'))+'<\/span><\/div>'; }\nfunction $(id){ return document.getElementById(id); }\n\nlet APP_URL='';\ngoogle.script.run.withSuccessHandler(u=>{ APP_URL=u; }).getAppUrl();\n\nfunction closeTab(){\n  try{ window.close(); }catch(e){}\n  // If the browser blocks closing, go back to the main app in this same tab\n  setTimeout(()=>{\n    if(APP_URL){ window.top.location.href=APP_URL+'?tab=history'; }\n    else{\n      google.script.run.withSuccessHandler(u=>{ window.top.location.href=u+'?tab=history'; }).getAppUrl();\n    }\n  },400);\n}\n\nfunction render(){\n  const r=entry;\n  const cls=r.type==='TRANSFER'?'trf':(r.type==='INCOME'?'inc':'exp');\n  const f=String(r.for||'');\n  let h=line('Type','','<b class=\"'+cls+'\">'+esc(r.type)+'<\/b>');\n  h+=line('Date',r.date)+line('Amount','\u20b9'+r.amount);\n  if(r.type==='TRANSFER') h+=line('From',r.from)+line('To',f.startsWith('TO: ')?f.slice(4):f);\n  else if(r.type==='INCOME') h+=line('Received in',r.from)+line('Source',f.startsWith('SOURCE: ')?f.slice(8):f);\n  else h+=line('Account',r.from)+line('For',f);\n  h+=line('Notes',r.notes);\n  $('view').innerHTML=h;\n  $('view').style.display='block';\n  $('mainBtns').style.display='flex';\n  $('editBox').style.display='none';\n}\n\nfunction loadEntry(){\n  google.script.run.withSuccessHandler(r=>{\n    if(!r){ $('view').innerText='Entry not found.'; $('mainBtns').style.display='none'; return; }\n    entry=r; render();\n  }).withFailureHandler(()=>{\n    $('view').innerText='Could not load entry. Check connection.';\n  }).getEntryBySr(SR);\n}\n\nfunction fill(id,arr){\n  $(id).innerHTML='<option value=\"\">Select<\/option>'+arr.map(x=>'<option>'+esc(x)+'<\/option>').join('');\n}\nfunction toggleType(){\n  const t=$('type').value;\n  $('transferRow').style.display=t==='TRANSFER'?'flex':'none';\n  $('accountForRow').style.display=t==='TRANSFER'?'none':'flex';\n  $('accountLabel').innerText=t==='INCOME'?'TO':'FROM';\n  $('forLabel').innerText=t==='INCOME'?'SOURCE':'FOR';\n}\nfunction fillForm(){\n  const r=entry, f=String(r.for||'');\n  const [dd,mm,yyyy]=r.date.split('-');\n  $('date').value=yyyy+'-'+mm+'-'+dd;\n  $('amount').value=r.amount;\n  $('notes').value=r.notes||'';\n  $('type').value=r.type;\n  toggleType();\n  if(r.type==='TRANSFER'){ $('from').value=r.from; $('to').value=f.startsWith('TO: ')?f.slice(4):''; }\n  else if(r.type==='INCOME'){ $('account').value=r.from; $('for').value=f.startsWith('SOURCE: ')?f.slice(8):''; }\n  else { $('account').value=r.from; $('for').value=f; }\n}\nfunction startEdit(){\n  $('msg').innerText='';\n  $('view').style.display='none';\n  $('mainBtns').style.display='none';\n  $('editBox').style.display='block';\n  if(listsLoaded){ fillForm(); return; }\n  google.script.run.withSuccessHandler(l=>{\n    ['account','from','to'].forEach(i=>fill(i,l.fromList));\n    fill('for',l.forList);\n    listsLoaded=true;\n    fillForm();\n  }).getLists();\n}\nfunction cancelEdit(){ $('msg').innerText=''; render(); }\n\nfunction saveEdit(){\n  const g=id=>$(id).value;\n  if(!g('date')||!g('amount')){ alert('Fill DATE and AMOUNT'); return; }\n  const data={date:g('date'),amount:g('amount'),type:g('type'),account:g('account'),from:g('from'),to:g('to'),for:g('for'),notes:g('notes')};\n  const b=$('saveBtn'); b.disabled=true;\n  google.script.run.withSuccessHandler(m=>{\n    b.disabled=false;\n    $('msg').innerText=m;\n    $('editBox').style.display='none';\n    loadEntry();\n  }).withFailureHandler(()=>{\n    b.disabled=false;\n    alert('Could not save the update \u2014 check your connection and try again.');\n  }).updateEntryRow(entry.row, data);\n}\n\nfunction delEntry(){\n  if(!confirm('Delete this entry?')) return;\n  const b=$('delBtn'); b.disabled=true; b.innerText='...';\n  google.script.run.withSuccessHandler(()=>{\n    $('view').innerHTML='<p style=\"text-align:center\">Entry deleted.<\/p>';\n    $('mainBtns').style.display='none';\n    $('msg').innerText='Deleted';\n    setTimeout(closeTab,600);\n  }).withFailureHandler(()=>{\n    b.disabled=false; b.innerText='\ud83d\uddd1\ufe0f';\n    alert('Could not delete \u2014 check your connection and try again.');\n  }).deleteEntryRow(entry.row);\n}\n\nloadEntry();\n<\/script><\/body><\/html>";
+var DETAIL="<!DOCTYPE html>\n<html><head><base target=\"_top\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<style>\n:root{--bg:#fff;--text:#111;--card:#f5f7fb;--border:#ddd;--accent:#1a73e8}\n[data-theme=\"dark\"]{--bg:#121212;--text:#e8e8e8;--card:#1e1e1e;--border:#333;--accent:#5b9bf5}\nbody{font-family:sans-serif;padding:14px;max-width:420px;margin:auto;background:var(--bg);color:var(--text)}\nh3{text-align:center;margin-top:0}\nlabel{display:block;margin-top:12px;font-weight:bold;font-size:14px}\ninput,select{width:100%;padding:10px;font-size:16px;box-sizing:border-box;margin-top:4px;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:6px}\n.row{display:flex;justify-content:space-between;gap:12px;background:var(--card);padding:12px 14px;border-radius:8px;margin-top:8px;font-size:15px}\n.row span:first-child{font-weight:bold;color:var(--accent)}\n.row span:last-child{text-align:right;word-break:break-word}\n.exp{color:#c0392b}.trf{color:#2980b9}.inc{color:#27ae60}\n.fieldRow{display:flex;gap:10px}\n.fieldRow>div{flex:1;min-width:0}\n.btns{display:flex;gap:8px;margin-top:18px}\n.btns button,.fbtn{flex:1;padding:14px;font-size:16px;color:#fff;border:0;border-radius:8px;margin:0}\n.bEdit,.bDel{font-size:22px}\n.bEdit{background:#27ae60}.bDel{background:#e74c3c}.bClose{background:#999}.bSave{background:var(--accent)}\nbutton:disabled{opacity:.6}\n#msg{margin-top:12px;font-weight:bold;color:green;text-align:center}\n<\/style><\/head><body>\n<h3>Entry __SRH__<\/h3>\n<div id=\"view\">Loading...<\/div>\n\n<div id=\"editBox\" style=\"display:none\">\n  <div class=\"fieldRow\">\n    <div><label>TYPE<\/label>\n      <select id=\"type\" onchange=\"toggleType()\"><option>EXPENSE<\/option><option>INCOME<\/option><option>TRANSFER<\/option><\/select><\/div>\n    <div><label>DATE<\/label><input type=\"date\" id=\"date\"><\/div>\n  <\/div>\n  <label>AMOUNT<\/label><input type=\"number\" id=\"amount\" inputmode=\"decimal\">\n  <div class=\"fieldRow\" id=\"accountForRow\">\n    <div><label id=\"accountLabel\">FROM<\/label><select id=\"account\"><\/select><\/div>\n    <div><label id=\"forLabel\">FOR<\/label><select id=\"for\"><\/select><\/div>\n  <\/div>\n  <div class=\"fieldRow\" id=\"transferRow\" style=\"display:none\">\n    <div><label>FROM<\/label><select id=\"from\"><\/select><\/div>\n    <div><label>TO<\/label><select id=\"to\"><\/select><\/div>\n  <\/div>\n  <label>NOTES<\/label><input id=\"notes\">\n  <div class=\"btns\">\n    <button class=\"bSave\" id=\"saveBtn\" onclick=\"saveEdit()\">UPDATE<\/button>\n    <button class=\"bClose\" onclick=\"cancelEdit()\">Cancel<\/button>\n  <\/div>\n<\/div>\n\n<div class=\"btns\" id=\"mainBtns\" style=\"display:none\">\n  <button class=\"bEdit\" title=\"Edit\" onclick=\"startEdit()\">\u270f\ufe0f<\/button>\n  <button class=\"bDel\" id=\"delBtn\" title=\"Delete\" onclick=\"delEntry()\">\ud83d\uddd1\ufe0f<\/button>\n  <button class=\"bClose\" onclick=\"closeTab()\">Close<\/button>\n<\/div>\n<div id=\"msg\"><\/div>\n\n<script>\ntry{ if(/dark|coin/.test(localStorage.getItem('mw_theme'))) document.documentElement.setAttribute('data-theme','dark'); }catch(e){}\nconst SR = __SRJ__;\nlet entry=null, listsLoaded=false;\n\nfunction esc(x){ return String(x==null?'':x).replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c])); }\nfunction line(k,v,html){ return '<div class=\"row\"><span>'+k+'<\/span><span>'+(html||esc(v||'-'))+'<\/span><\/div>'; }\nfunction $(id){ return document.getElementById(id); }\n\nlet APP_URL='';\ngoogle.script.run.withSuccessHandler(u=>{ APP_URL=u; }).getAppUrl();\n\nfunction closeTab(){\n  try{ window.close(); }catch(e){}\n  // If the browser blocks closing, go back to the main app in this same tab\n  setTimeout(()=>{\n    if(APP_URL){ window.top.location.href=APP_URL+'?tab=history'; }\n    else{\n      google.script.run.withSuccessHandler(u=>{ window.top.location.href=u+'?tab=history'; }).getAppUrl();\n    }\n  },400);\n}\n\nfunction render(){\n  const r=entry;\n  const cls=r.type==='TRANSFER'?'trf':(r.type==='INCOME'?'inc':'exp');\n  const f=String(r.for||'');\n  let h=line('Type','','<b class=\"'+cls+'\">'+esc(r.type)+'<\/b>');\n  h+=line('Date',r.date)+line('Amount','\u20b9'+r.amount);\n  if(r.type==='TRANSFER') h+=line('From',r.from)+line('To',f.startsWith('TO: ')?f.slice(4):f);\n  else if(r.type==='INCOME') h+=line('Received in',r.from)+line('Source',f.startsWith('SOURCE: ')?f.slice(8):f);\n  else h+=line('Account',r.from)+line('For',f);\n  h+=line('Notes',r.notes);\n  $('view').innerHTML=h;\n  $('view').style.display='block';\n  $('mainBtns').style.display='flex';\n  $('editBox').style.display='none';\n}\n\nfunction loadEntry(){\n  google.script.run.withSuccessHandler(r=>{\n    if(!r){ $('view').innerText='Entry not found.'; $('mainBtns').style.display='none'; return; }\n    entry=r; render();\n  }).withFailureHandler(()=>{\n    $('view').innerText='Could not load entry. Check connection.';\n  }).getEntryBySr(SR);\n}\n\nfunction fill(id,arr){\n  $(id).innerHTML='<option value=\"\">Select<\/option>'+arr.map(x=>'<option>'+esc(x)+'<\/option>').join('');\n}\nfunction toggleType(){\n  const t=$('type').value;\n  $('transferRow').style.display=t==='TRANSFER'?'flex':'none';\n  $('accountForRow').style.display=t==='TRANSFER'?'none':'flex';\n  $('accountLabel').innerText=t==='INCOME'?'TO':'FROM';\n  $('forLabel').innerText=t==='INCOME'?'SOURCE':'FOR';\n}\nfunction fillForm(){\n  const r=entry, f=String(r.for||'');\n  const [dd,mm,yyyy]=r.date.split('-');\n  $('date').value=yyyy+'-'+mm+'-'+dd;\n  $('amount').value=r.amount;\n  $('notes').value=r.notes||'';\n  $('type').value=r.type;\n  toggleType();\n  if(r.type==='TRANSFER'){ $('from').value=r.from; $('to').value=f.startsWith('TO: ')?f.slice(4):''; }\n  else if(r.type==='INCOME'){ $('account').value=r.from; $('for').value=f.startsWith('SOURCE: ')?f.slice(8):''; }\n  else { $('account').value=r.from; $('for').value=f; }\n}\nfunction startEdit(){\n  $('msg').innerText='';\n  $('view').style.display='none';\n  $('mainBtns').style.display='none';\n  $('editBox').style.display='block';\n  if(listsLoaded){ fillForm(); return; }\n  google.script.run.withSuccessHandler(l=>{\n    ['account','from','to'].forEach(i=>fill(i,l.fromList));\n    fill('for',l.forList);\n    listsLoaded=true;\n    fillForm();\n  }).getLists();\n}\nfunction cancelEdit(){ $('msg').innerText=''; render(); }\n\nfunction saveEdit(){\n  const g=id=>$(id).value;\n  if(!g('date')||!g('amount')){ alert('Fill DATE and AMOUNT'); return; }\n  const data={date:g('date'),amount:g('amount'),type:g('type'),account:g('account'),from:g('from'),to:g('to'),for:g('for'),notes:g('notes')};\n  const b=$('saveBtn'); b.disabled=true;\n  google.script.run.withSuccessHandler(m=>{\n    b.disabled=false;\n    $('msg').innerText=m;\n    $('editBox').style.display='none';\n    loadEntry();\n  }).withFailureHandler(()=>{\n    b.disabled=false;\n    alert('Could not save the update \u2014 check your connection and try again.');\n  }).updateEntryRow(entry.row, data);\n}\n\nfunction delEntry(){\n  if(!confirm('Delete this entry?')) return;\n  const b=$('delBtn'); b.disabled=true; b.innerText='...';\n  google.script.run.withSuccessHandler(()=>{\n    $('view').innerHTML='<p style=\"text-align:center\">Entry deleted.<\/p>';\n    $('mainBtns').style.display='none';\n    $('msg').innerText='Deleted';\n    setTimeout(closeTab,600);\n  }).withFailureHandler(()=>{\n    b.disabled=false; b.innerText='\ud83d\uddd1\ufe0f';\n    alert('Could not delete \u2014 check your connection and try again.');\n  }).deleteEntryRow(entry.row);\n}\n\nloadEntry();\n<\/script><\/body><\/html>";
 installShim();
 </script>
 
@@ -203,7 +203,6 @@ h3{text-align:center;margin-top:0}
 #pendingBadge{display:none;margin-right:auto;font-size:12px;color:#c0392b;cursor:pointer;font-weight:bold;background:var(--card);padding:8px 12px;border-radius:8px;border:1px solid var(--border)}
 .themeToggle{width:auto;margin:0;padding:8px 12px;font-size:13px;background:var(--card);color:var(--text);border:1px solid var(--border)}
 
-/* Apple style */
 :root{--bg:#f2f2f7;--text:#000;--card:#fff;--border:#d1d1d6;--border2:#e5e5ea;--accent:#007aff;--accent-bg:#e5f1ff;--accent-border:#cce4ff;--tab-bg:#fff}
 [data-theme="dark"]{--bg:#000;--text:#fff;--card:#1c1c1e;--border:#38383a;--border2:#2c2c2e;--accent:#0a84ff;--accent-bg:#10243d;--accent-border:#173a63;--tab-bg:#1c1c1e}
 body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;padding-bottom:100px;min-height:100vh;box-sizing:border-box}
@@ -231,42 +230,14 @@ button{border-radius:14px;font-weight:600;font-family:inherit}
 #themeSeg button{flex:1;margin:0;padding:8px 2px;font-size:11px;line-height:1.5;background:var(--bg);color:var(--text);border:2px solid transparent;border-radius:12px}
 #themeSeg button.on{border-color:var(--accent)}
 
-/* Liquid Glass */
-[data-theme="glass"]{--bg:rgba(255,255,255,.35);--text:#0b1230;--card:rgba(255,255,255,.45);--border:rgba(255,255,255,.75);--border2:rgba(255,255,255,.6);--accent:#0060df;--accent-bg:rgba(255,255,255,.5);--accent-border:rgba(255,255,255,.8);--tab-bg:rgba(255,255,255,.45)}
-html[data-theme="glass"]{min-height:100%;background:#fff}
-[data-theme="glass"] body{background:transparent}
-[data-theme="glass"] label,[data-theme="glass"] .sumItem .lbl,[data-theme="glass"] .setLabel{color:#2c355c}
-[data-theme="glass"] :is(input,select,textarea,.sumItem,.balCard,.budRow,.accSection,.apRow:not(.apPaid):not(.apUnpaid),#gearBtn,.delbtn,.editbtn){border:1px solid var(--border);box-shadow:inset 0 1px 1px rgba(255,255,255,.9),0 4px 16px rgba(40,50,120,.12);-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%)}
-[data-theme="glass"] .tabs{background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%)}
-[data-theme="glass"] #setMenu{background:rgba(255,255,255,.86);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%)}
-[data-theme="glass"] button:not(.setItem):not(.delbtn):not(.editbtn):not(.del):not(#gearBtn):not(#themeSeg button){background:linear-gradient(180deg,rgba(40,140,255,.95),rgba(0,96,223,.92));color:#fff;border:1px solid rgba(255,255,255,.6);box-shadow:inset 0 1px 1px rgba(255,255,255,.7),0 6px 18px rgba(0,80,200,.28)}
-[data-theme="glass"] :is(.checkOk,.apPaid){background:rgba(214,250,226,.75)!important;color:#0f5c2c!important}
-[data-theme="glass"] :is(.checkBad,.apUnpaid){background:rgba(255,224,222,.78)!important;color:#9d1c14!important}
-[data-theme="glass"]{--card:rgba(255,255,255,.7);--border:rgba(60,60,90,.14);--border2:rgba(60,60,90,.12);--tab-bg:#fff}
-[data-theme="glass"] :is(input,select,textarea,.sumItem,.balCard,.budRow,.accSection,.apRow:not(.apPaid):not(.apUnpaid),#gearBtn,.delbtn,.editbtn){background:linear-gradient(180deg,#fff,rgba(246,247,251,.85));box-shadow:inset 0 1px 1px #fff,inset 0 -2px 5px rgba(60,60,90,.07),0 6px 18px rgba(30,40,90,.11)}
-
-/* smaller account boxes */
 #entryBalances{margin-top:0;gap:6px}
 #entryBalances .sumItem{padding:6px 4px;border-radius:12px;min-width:0}
 #entryBalances .lbl{font-size:11px}
 #entryBalances .val{font-size:15px;margin-top:0}
-/* iPhone date boxes keep their own width unless the native style is switched off */
 input[type=date],input[type=month]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;height:46px;line-height:20px}
 input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:20px}
 .fieldRow>div{overflow:hidden}
 
-/* Liquid Glass, dark and see-through */
-:root[data-theme="glass"][data-tone="dark"]{--bg:rgba(255,255,255,.05);--text:#f5f6fa;--card:rgba(255,255,255,.08);--border:rgba(255,255,255,.18);--border2:rgba(255,255,255,.12);--accent:#64b0ff;--accent-bg:rgba(100,176,255,.16);--accent-border:rgba(100,176,255,.35);--tab-bg:rgba(255,255,255,.08);color-scheme:dark;background:#05060a}
-:root[data-theme="glass"][data-tone="dark"]::before{content:"";position:fixed;inset:-10%;z-index:-1;background:radial-gradient(circle at 15% 12%,rgba(150,165,200,.30) 0,transparent 36%),radial-gradient(circle at 90% 48%,rgba(120,135,175,.24) 0,transparent 38%),radial-gradient(circle at 20% 88%,rgba(150,160,190,.22) 0,transparent 36%),#05060a}
-:root[data-tone="dark"] :is(label,.sumItem .lbl,.setLabel){color:#aab0c2}
-:root[data-theme="glass"][data-tone="dark"] :is(input,select,textarea,.sumItem,.balCard,.budRow,.accSection,.apRow:not(.apPaid):not(.apUnpaid),#gearBtn,.delbtn,.editbtn){background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04));box-shadow:inset 0 1px 1px rgba(255,255,255,.22),0 6px 18px rgba(0,0,0,.45)}
-:root[data-tone="dark"] option{background:#1c1c1e;color:#fff}
-:root[data-theme="glass"][data-tone="dark"] .tabs{background:rgba(10,12,18,.65)}
-:root[data-theme="glass"][data-tone="dark"] #setMenu{background:rgba(28,30,40,.92)}
-:root[data-theme="glass"][data-tone="dark"] :is(.checkOk,.apPaid){background:rgba(48,209,88,.18)!important;color:#9cf0b5!important}
-:root[data-theme="glass"][data-tone="dark"] :is(.checkBad,.apUnpaid){background:rgba(255,69,58,.18)!important;color:#ffaaa4!important}
-
-/* wish rows: name, short, value; green fill shows how much is covered */
 #wishMoney{font-size:18px;font-weight:700}
 .wishHead,.wishRow{display:grid;grid-template-columns:minmax(0,1fr) 80px 80px 72px;gap:6px;align-items:center}
 .wishHead{padding:12px 12px 0;font-size:11px;font-weight:600;color:#8e8e93}
@@ -285,7 +256,7 @@ input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:20px}
 #wishPop{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.45);padding:90px 14px 14px;box-sizing:border-box}
 #wishPop[hidden]{display:none}
 .popCard{max-width:392px;margin:auto;padding:16px;border-radius:20px;background:#fff;color:var(--text);box-shadow:0 20px 50px rgba(0,0,0,.35)}
-[data-theme="dark"] .popCard,[data-tone="dark"] .popCard{background:#1c1c1e}
+[data-theme="dark"] .popCard{background:#1c1c1e}
 .popTitle{font-size:18px;font-weight:700}
 .popRow{display:flex;gap:8px}
 .popRow>div{min-width:0}
@@ -293,28 +264,10 @@ input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:20px}
 .popRow button{margin-top:12px;font-size:16px;padding:12px}
 :root .popRow button.popCancel{background:#8e8e93!important}
 
-/* book page turn on swipe */
-html.turn-next .tabs,html.turn-back .tabs{view-transition-name:navbar}
-html.turn-next .topBar,html.turn-back .topBar{view-transition-name:topbar}
-::view-transition-group(navbar),::view-transition-group(topbar){z-index:5}
-html:is(.turn-next,.turn-back)::view-transition-group(root){perspective:1600px;animation-duration:.6s}
-html:is(.turn-next,.turn-back)::view-transition-image-pair(root){transform-style:preserve-3d;isolation:auto}
-html:is(.turn-next,.turn-back)::view-transition-old(root),html:is(.turn-next,.turn-back)::view-transition-new(root){mix-blend-mode:normal;transform-origin:left center;backface-visibility:hidden;animation:none}
-/* forward: the current page lifts and turns away, showing the next one under it */
-html.turn-next::view-transition-old(root){z-index:2;animation:pageOut .6s cubic-bezier(.45,.05,.35,1) both}
-html.turn-next::view-transition-new(root){z-index:1}
-/* back: the previous page turns back over the current one */
-html.turn-back::view-transition-old(root){z-index:1}
-html.turn-back::view-transition-new(root){z-index:2;animation:pageIn .6s cubic-bezier(.45,.05,.35,1) both}
-@keyframes pageOut{from{transform:rotateY(0);filter:brightness(1);box-shadow:0 0 0 rgba(0,0,0,0)}to{transform:rotateY(-100deg);filter:brightness(.65);box-shadow:24px 0 40px rgba(0,0,0,.45)}}
-@keyframes pageIn{from{transform:rotateY(-100deg);filter:brightness(.65);box-shadow:24px 0 40px rgba(0,0,0,.45)}to{transform:rotateY(0);filter:brightness(1);box-shadow:0 0 0 rgba(0,0,0,0)}}
-
-/* Old Book: parchment, brown ink, old serif type */
 #themeSeg{flex-wrap:wrap}
 #themeSeg button{flex:1 0 30%}
 [data-theme="book"]{--bg:#f3e6c8;--text:#3b2a1a;--card:#f8eed6;--border:#8b6b43;--border2:#b89b6c;--accent:#7a2e1d;--accent-bg:#ead7ad;--accent-border:#b89b6c;--tab-bg:#f3e6c8;--serif:"IM Fell English","Hoefler Text",Baskerville,"Palatino",Georgia,serif;color-scheme:light}
 html[data-theme="book"]{min-height:100%;background:#efe0bd}
-/* aged paper: foxing spots, darker edges and the shadow of the spine */
 html[data-theme="book"]::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(80,45,15,.38),rgba(80,45,15,.08) 14px,transparent 34px),radial-gradient(circle at 78% 18%,rgba(140,95,40,.16) 0,transparent 14%),radial-gradient(circle at 12% 66%,rgba(140,95,40,.14) 0,transparent 18%),radial-gradient(circle at 64% 82%,rgba(140,95,40,.11) 0,transparent 12%),radial-gradient(ellipse at center,#f6ebcd 45%,#ddc592 100%)}
 [data-theme="book"] body{background:transparent;font-family:var(--serif)}
 [data-theme="book"] :is(input,select,textarea,button,label,h3,span,div,b){font-family:var(--serif)}
@@ -339,13 +292,11 @@ html[data-theme="book"]::before{content:"";position:fixed;inset:0;z-index:-1;bac
 html[data-theme="book"] #wishPlus{border-radius:50%!important}
 html[data-theme="book"] #entryBalances .sumItem{border-radius:3px}
 
-/* auto-pay rows fill like the wish rows */
 html .apRow.apBar{border:1px solid var(--border2);background:linear-gradient(90deg,rgba(52,199,89,.38) var(--fill),transparent var(--fill)),var(--bg)!important;color:var(--text)}
 html .apRow.apBar.full{border-color:#34c759}
 html[data-theme="book"] .apRow.apBar{background:linear-gradient(90deg,rgba(94,125,52,.42) var(--fill),transparent var(--fill)),rgba(255,248,228,.6)!important}
 html[data-theme="book"] .apRow.apBar.full{border-color:#4f6b2a}
 
-/* auto-pay as one compact line: bank, for, date, short, amount */
 .apCols{display:grid!important;grid-template-columns:30px minmax(0,1fr) 58px 46px 46px 52px;gap:4px;align-items:center}
 .apCols>span:nth-child(4),.apCols>span:nth-child(5){text-align:right}
 .apHead{padding:6px 7px 0;font-size:10px;font-weight:600;color:#8e8e93}
@@ -354,19 +305,16 @@ html .apRow.apCols{padding:6px;font-size:12px;margin-top:4px}
 .apCols .apDue{color:#d9362b;font-weight:700}
 .apBtns{display:flex;justify-content:flex-end;gap:2px}
 html .apRow .apBtns button{width:25px;height:27px;margin:0;padding:0;font-size:12px}
-/* theme picker: icons only, in one row */
 html #themeSeg{flex-wrap:nowrap;gap:4px}
 html #themeSeg button{flex:1 1 0;min-width:0;height:42px;padding:0;font-size:20px;line-height:1}
-/* reload sits beside settings and matches it in every theme */
 .topBar{justify-content:flex-end!important;gap:8px}
 #reloadBtn{width:40px;height:40px;margin:0;padding:0;border-radius:50%;font-size:22px;line-height:1;background:var(--card);color:var(--accent);border:1px solid var(--border2);flex:none}
 #gearBtn{flex:none}
-html[data-theme="glass"] .topBar #reloadBtn{background:linear-gradient(180deg,#fff,rgba(246,247,251,.85));color:var(--accent);border:1px solid var(--border);box-shadow:inset 0 1px 1px #fff,0 6px 18px rgba(30,40,90,.11)}
-html[data-theme="glass"][data-tone="dark"] .topBar #reloadBtn{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04));box-shadow:inset 0 1px 1px rgba(255,255,255,.22),0 6px 18px rgba(0,0,0,.45)}
+
 html[data-theme="book"] .topBar #reloadBtn{background:#f8eed6;color:var(--accent);border:1px solid var(--border);border-radius:50%;letter-spacing:0}
-html[data-theme="glass"] .topBar #reloadBtn{background:linear-gradient(180deg,#fff,rgba(246,247,251,.85))!important;color:var(--accent)!important;border:1px solid var(--border)!important}
-html[data-theme="glass"][data-tone="dark"] .topBar #reloadBtn{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04))!important}
+
 html[data-theme="book"] .topBar #reloadBtn{background:#f8eed6!important;color:var(--accent)!important;border:1px solid var(--border)!important;border-radius:50%!important}
+
 </style></head><body>
 <div class="topBar">
 <div id="pendingBadge" onclick="syncPending()">⏳ 0 waiting — tap to sync</div>
@@ -377,8 +325,6 @@ html[data-theme="book"] .topBar #reloadBtn{background:#f8eed6!important;color:va
   <div id="themeSeg">
     <button data-t="light" onclick="setTheme('light')" title="Light" aria-label="Light">☀️</button>
     <button data-t="dark" onclick="setTheme('dark')" title="Dark" aria-label="Dark">🌙</button>
-    <button data-t="glass" onclick="setTheme('glass')" title="Glass Light" aria-label="Glass Light">💧</button>
-    <button data-t="glassdark" onclick="setTheme('glassdark')" title="Glass Dark" aria-label="Glass Dark">🌌</button>
     <button data-t="book" onclick="setTheme('book')" title="Old Book" aria-label="Old Book">📖</button>
   </div>
 </div>
@@ -619,12 +565,10 @@ function openEntry(sr){
 
 function setTheme(t){
   const root=document.documentElement;
-  if(t==='glassdark'){ root.setAttribute('data-theme','glass'); root.setAttribute('data-tone','dark'); }
-  else {
-    root.removeAttribute('data-tone');
-    if(t==='dark'||t==='glass'||t==='book') root.setAttribute('data-theme',t);
-    else { t='light'; root.removeAttribute('data-theme'); }
-  }
+  // the removed glass themes fall back to the plain light or dark theme
+  if(t==='glass') t='light'; if(t==='glassdark'||t==='coin') t='dark';
+  if(t==='dark'||t==='book') root.setAttribute('data-theme',t);
+  else { t='light'; root.removeAttribute('data-theme'); }
   try{ localStorage.setItem('mw_theme',t); }catch(e){}
   document.querySelectorAll('#themeSeg button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
 }
@@ -886,17 +830,6 @@ function cancelEdit(){
   document.getElementById('date').valueAsDate=new Date();
 }
 
-// swipe animation: the screen turns like a book page, hinged on the left edge
-let pageTurn=null;
-function turnPage(name,forward){
-  const go=()=>{ showTab(name); window.scrollTo(0,0); };
-  if(!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches){ go(); return; }
-  const root=document.documentElement;
-  root.classList.remove('turn-next','turn-back');
-  root.classList.add(forward?'turn-next':'turn-back');
-  const vt=pageTurn=document.startViewTransition(go);
-  vt.finished.finally(()=>{ if(pageTurn===vt) root.classList.remove('turn-next','turn-back'); });
-}
 (function initSwipe(){
   const order=['entry','wish','history','summary'];
   let start=null;
@@ -912,7 +845,7 @@ function turnPage(name,forward){
     start=null;
     if(ms>700||Math.abs(dx)<70||Math.abs(dx)<2*Math.abs(dy)) return;
     const next=order.indexOf(document.getElementById('navSel').value)+(dx<0?1:-1);
-    if(next>=0&&next<order.length) turnPage(order[next], dx<0);
+    if(next>=0&&next<order.length) { showTab(order[next]); window.scrollTo(0,0); }
   },{passive:true});
 })();
 
