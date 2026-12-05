@@ -113,7 +113,7 @@ document.addEventListener('DOMContentLoaded',function(){var bar=document.querySe
 });
 }
 
-var DETAIL="<!DOCTYPE html>\n<html><head><base target=\"_top\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<style>\n:root{--bg:#fff;--text:#111;--card:#f5f7fb;--border:#ddd;--accent:#1a73e8}\n[data-theme=\"dark\"]{--bg:#121212;--text:#e8e8e8;--card:#1e1e1e;--border:#333;--accent:#5b9bf5}\nbody{font-family:sans-serif;padding:14px;max-width:420px;margin:auto;background:var(--bg);color:var(--text)}\nh3{text-align:center;margin-top:0}\nlabel{display:block;margin-top:12px;font-weight:bold;font-size:14px}\ninput,select{width:100%;padding:10px;font-size:16px;box-sizing:border-box;margin-top:4px;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:6px}\n.row{display:flex;justify-content:space-between;gap:12px;background:var(--card);padding:12px 14px;border-radius:8px;margin-top:8px;font-size:15px}\n.row span:first-child{font-weight:bold;color:var(--accent)}\n.row span:last-child{text-align:right;word-break:break-word}\n.exp{color:#c0392b}.trf{color:#2980b9}.inc{color:#27ae60}\n.fieldRow{display:flex;gap:10px}\n.fieldRow>div{flex:1;min-width:0}\n.btns{display:flex;gap:8px;margin-top:18px}\n.btns button,.fbtn{flex:1;padding:14px;font-size:16px;color:#fff;border:0;border-radius:8px;margin:0}\n.bEdit,.bDel{font-size:22px}\n.bEdit{background:#27ae60}.bDel{background:#e74c3c}.bClose{background:#999}.bSave{background:var(--accent)}\nbutton:disabled{opacity:.6}\n#msg{margin-top:12px;font-weight:bold;color:green;text-align:center}\n<\/style><\/head><body>\n<h3>Entry __SRH__<\/h3>\n<div id=\"view\">Loading...<\/div>\n\n<div id=\"editBox\" style=\"display:none\">\n  <div class=\"fieldRow\">\n    <div><label>TYPE<\/label>\n      <select id=\"type\" onchange=\"toggleType()\"><option>EXPENSE<\/option><option>INCOME<\/option><option>TRANSFER<\/option><\/select><\/div>\n    <div><label>DATE<\/label><input type=\"date\" id=\"date\"><\/div>\n  <\/div>\n  <label>AMOUNT<\/label><input type=\"number\" id=\"amount\" inputmode=\"decimal\">\n  <div class=\"fieldRow\" id=\"accountForRow\">\n    <div><label id=\"accountLabel\">FROM<\/label><select id=\"account\"><\/select><\/div>\n    <div><label id=\"forLabel\">FOR<\/label><select id=\"for\"><\/select><\/div>\n  <\/div>\n  <div class=\"fieldRow\" id=\"transferRow\" style=\"display:none\">\n    <div><label>FROM<\/label><select id=\"from\"><\/select><\/div>\n    <div><label>TO<\/label><select id=\"to\"><\/select><\/div>\n  <\/div>\n  <label>NOTES<\/label><input id=\"notes\">\n  <div class=\"btns\">\n    <button class=\"bSave\" id=\"saveBtn\" onclick=\"saveEdit()\">UPDATE<\/button>\n    <button class=\"bClose\" onclick=\"cancelEdit()\">Cancel<\/button>\n  <\/div>\n<\/div>\n\n<div class=\"btns\" id=\"mainBtns\" style=\"display:none\">\n  <button class=\"bEdit\" title=\"Edit\" onclick=\"startEdit()\">\u270f\ufe0f<\/button>\n  <button class=\"bDel\" id=\"delBtn\" title=\"Delete\" onclick=\"delEntry()\">\ud83d\uddd1\ufe0f<\/button>\n  <button class=\"bClose\" onclick=\"closeTab()\">Close<\/button>\n<\/div>\n<div id=\"msg\"><\/div>\n\n<script>\ntry{ if(/dark|coin/.test(localStorage.getItem('mw_theme'))) document.documentElement.setAttribute('data-theme','dark'); }catch(e){}\nconst SR = __SRJ__;\nlet entry=null, listsLoaded=false;\n\nfunction esc(x){ return String(x==null?'':x).replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c])); }\nfunction line(k,v,html){ return '<div class=\"row\"><span>'+k+'<\/span><span>'+(html||esc(v||'-'))+'<\/span><\/div>'; }\nfunction $(id){ return document.getElementById(id); }\n\nlet APP_URL='';\ngoogle.script.run.withSuccessHandler(u=>{ APP_URL=u; }).getAppUrl();\n\nfunction closeTab(){\n  try{ window.close(); }catch(e){}\n  // If the browser blocks closing, go back to the main app in this same tab\n  setTimeout(()=>{\n    if(APP_URL){ window.top.location.href=APP_URL+'?tab=history'; }\n    else{\n      google.script.run.withSuccessHandler(u=>{ window.top.location.href=u+'?tab=history'; }).getAppUrl();\n    }\n  },400);\n}\n\nfunction render(){\n  const r=entry;\n  const cls=r.type==='TRANSFER'?'trf':(r.type==='INCOME'?'inc':'exp');\n  const f=String(r.for||'');\n  let h=line('Type','','<b class=\"'+cls+'\">'+esc(r.type)+'<\/b>');\n  h+=line('Date',r.date)+line('Amount','\u20b9'+r.amount);\n  if(r.type==='TRANSFER') h+=line('From',r.from)+line('To',f.startsWith('TO: ')?f.slice(4):f);\n  else if(r.type==='INCOME') h+=line('Received in',r.from)+line('Source',f.startsWith('SOURCE: ')?f.slice(8):f);\n  else h+=line('Account',r.from)+line('For',f);\n  h+=line('Notes',r.notes);\n  $('view').innerHTML=h;\n  $('view').style.display='block';\n  $('mainBtns').style.display='flex';\n  $('editBox').style.display='none';\n}\n\nfunction loadEntry(){\n  google.script.run.withSuccessHandler(r=>{\n    if(!r){ $('view').innerText='Entry not found.'; $('mainBtns').style.display='none'; return; }\n    entry=r; render();\n  }).withFailureHandler(()=>{\n    $('view').innerText='Could not load entry. Check connection.';\n  }).getEntryBySr(SR);\n}\n\nfunction fill(id,arr){\n  $(id).innerHTML='<option value=\"\">Select<\/option>'+arr.map(x=>'<option>'+esc(x)+'<\/option>').join('');\n}\nfunction toggleType(){\n  const t=$('type').value;\n  $('transferRow').style.display=t==='TRANSFER'?'flex':'none';\n  $('accountForRow').style.display=t==='TRANSFER'?'none':'flex';\n  $('accountLabel').innerText=t==='INCOME'?'TO':'FROM';\n  $('forLabel').innerText=t==='INCOME'?'SOURCE':'FOR';\n}\nfunction fillForm(){\n  const r=entry, f=String(r.for||'');\n  const [dd,mm,yyyy]=r.date.split('-');\n  $('date').value=yyyy+'-'+mm+'-'+dd;\n  $('amount').value=r.amount;\n  $('notes').value=r.notes||'';\n  $('type').value=r.type;\n  toggleType();\n  if(r.type==='TRANSFER'){ $('from').value=r.from; $('to').value=f.startsWith('TO: ')?f.slice(4):''; }\n  else if(r.type==='INCOME'){ $('account').value=r.from; $('for').value=f.startsWith('SOURCE: ')?f.slice(8):''; }\n  else { $('account').value=r.from; $('for').value=f; }\n}\nfunction startEdit(){\n  $('msg').innerText='';\n  $('view').style.display='none';\n  $('mainBtns').style.display='none';\n  $('editBox').style.display='block';\n  if(listsLoaded){ fillForm(); return; }\n  google.script.run.withSuccessHandler(l=>{\n    ['account','from','to'].forEach(i=>fill(i,l.fromList));\n    fill('for',l.forList);\n    listsLoaded=true;\n    fillForm();\n  }).getLists();\n}\nfunction cancelEdit(){ $('msg').innerText=''; render(); }\n\nfunction saveEdit(){\n  const g=id=>$(id).value;\n  if(!g('date')||!g('amount')){ alert('Fill DATE and AMOUNT'); return; }\n  const data={date:g('date'),amount:g('amount'),type:g('type'),account:g('account'),from:g('from'),to:g('to'),for:g('for'),notes:g('notes')};\n  const b=$('saveBtn'); b.disabled=true;\n  google.script.run.withSuccessHandler(m=>{\n    b.disabled=false;\n    $('msg').innerText=m;\n    $('editBox').style.display='none';\n    loadEntry();\n  }).withFailureHandler(()=>{\n    b.disabled=false;\n    alert('Could not save the update \u2014 check your connection and try again.');\n  }).updateEntryRow(entry.row, data);\n}\n\nfunction delEntry(){\n  if(!confirm('Delete this entry?')) return;\n  const b=$('delBtn'); b.disabled=true; b.innerText='...';\n  google.script.run.withSuccessHandler(()=>{\n    $('view').innerHTML='<p style=\"text-align:center\">Entry deleted.<\/p>';\n    $('mainBtns').style.display='none';\n    $('msg').innerText='Deleted';\n    setTimeout(closeTab,600);\n  }).withFailureHandler(()=>{\n    b.disabled=false; b.innerText='\ud83d\uddd1\ufe0f';\n    alert('Could not delete \u2014 check your connection and try again.');\n  }).deleteEntryRow(entry.row);\n}\n\nloadEntry();\n<\/script><\/body><\/html>";
+var DETAIL="<!DOCTYPE html>\n<html><head><base target=\"_top\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<style>\n:root{--bg:#fff;--text:#111;--card:#f5f7fb;--border:#ddd;--accent:#1a73e8}\n[data-theme=\"dark\"]{--bg:#121212;--text:#e8e8e8;--card:#1e1e1e;--border:#333;--accent:#5b9bf5}\nbody{font-family:sans-serif;padding:14px;max-width:420px;margin:auto;background:var(--bg);color:var(--text)}\nh3{text-align:center;margin-top:0}\nlabel{display:block;margin-top:12px;font-weight:bold;font-size:14px}\ninput,select{width:100%;padding:10px;font-size:16px;box-sizing:border-box;margin-top:4px;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:6px}\n.row{display:flex;justify-content:space-between;gap:12px;background:var(--card);padding:12px 14px;border-radius:8px;margin-top:8px;font-size:15px}\n.row span:first-child{font-weight:bold;color:var(--accent)}\n.row span:last-child{text-align:right;word-break:break-word}\n.exp{color:#c0392b}.trf{color:#2980b9}.inc{color:#27ae60}\n.fieldRow{display:flex;gap:10px}\n.fieldRow>div{flex:1;min-width:0}\n.btns{display:flex;gap:8px;margin-top:18px}\n.btns button,.fbtn{flex:1;padding:14px;font-size:16px;color:#fff;border:0;border-radius:8px;margin:0}\n.bEdit,.bDel{font-size:22px}\n.bEdit{background:#27ae60}.bDel{background:#e74c3c}.bClose{background:#999}.bSave{background:var(--accent)}\nbutton:disabled{opacity:.6}\n#msg{margin-top:12px;font-weight:bold;color:green;text-align:center}\n<\/style><\/head><body>\n<h3>Entry __SRH__<\/h3>\n<div id=\"view\">Loading...<\/div>\n\n<div id=\"editBox\" style=\"display:none\">\n  <div class=\"fieldRow\">\n    <div><label>TYPE<\/label>\n      <select id=\"type\" onchange=\"toggleType()\"><option>EXPENSE<\/option><option>INCOME<\/option><option>TRANSFER<\/option><\/select><\/div>\n    <div><label>DATE<\/label><input type=\"date\" id=\"date\"><\/div>\n  <\/div>\n  <label>AMOUNT<\/label><input type=\"number\" id=\"amount\" inputmode=\"decimal\">\n  <div class=\"fieldRow\" id=\"accountForRow\">\n    <div><label id=\"accountLabel\">FROM<\/label><select id=\"account\"><\/select><\/div>\n    <div><label id=\"forLabel\">FOR<\/label><select id=\"for\"><\/select><\/div>\n  <\/div>\n  <div class=\"fieldRow\" id=\"transferRow\" style=\"display:none\">\n    <div><label>FROM<\/label><select id=\"from\"><\/select><\/div>\n    <div><label>TO<\/label><select id=\"to\"><\/select><\/div>\n  <\/div>\n  <label>NOTES<\/label><input id=\"notes\">\n  <div class=\"btns\">\n    <button class=\"bSave\" id=\"saveBtn\" onclick=\"saveEdit()\">UPDATE<\/button>\n    <button class=\"bClose\" onclick=\"cancelEdit()\">Cancel<\/button>\n  <\/div>\n<\/div>\n\n<div class=\"btns\" id=\"mainBtns\" style=\"display:none\">\n  <button class=\"bEdit\" title=\"Edit\" onclick=\"startEdit()\">\u270f\ufe0f<\/button>\n  <button class=\"bDel\" id=\"delBtn\" title=\"Delete\" onclick=\"delEntry()\">\ud83d\uddd1\ufe0f<\/button>\n  <button class=\"bClose\" onclick=\"closeTab()\">Close<\/button>\n<\/div>\n<div id=\"msg\"><\/div>\n\n<script>\ntry{ if(/dark/.test(localStorage.getItem('mw_theme'))) document.documentElement.setAttribute('data-theme','dark'); }catch(e){}\nconst SR = __SRJ__;\nlet entry=null, listsLoaded=false;\n\nfunction esc(x){ return String(x==null?'':x).replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c])); }\nfunction line(k,v,html){ return '<div class=\"row\"><span>'+k+'<\/span><span>'+(html||esc(v||'-'))+'<\/span><\/div>'; }\nfunction $(id){ return document.getElementById(id); }\n\nlet APP_URL='';\ngoogle.script.run.withSuccessHandler(u=>{ APP_URL=u; }).getAppUrl();\n\nfunction closeTab(){\n  try{ window.close(); }catch(e){}\n  // If the browser blocks closing, go back to the main app in this same tab\n  setTimeout(()=>{\n    if(APP_URL){ window.top.location.href=APP_URL+'?tab=history'; }\n    else{\n      google.script.run.withSuccessHandler(u=>{ window.top.location.href=u+'?tab=history'; }).getAppUrl();\n    }\n  },400);\n}\n\nfunction render(){\n  const r=entry;\n  const cls=r.type==='TRANSFER'?'trf':(r.type==='INCOME'?'inc':'exp');\n  const f=String(r.for||'');\n  let h=line('Type','','<b class=\"'+cls+'\">'+esc(r.type)+'<\/b>');\n  h+=line('Date',r.date)+line('Amount','\u20b9'+r.amount);\n  if(r.type==='TRANSFER') h+=line('From',r.from)+line('To',f.startsWith('TO: ')?f.slice(4):f);\n  else if(r.type==='INCOME') h+=line('Received in',r.from)+line('Source',f.startsWith('SOURCE: ')?f.slice(8):f);\n  else h+=line('Account',r.from)+line('For',f);\n  h+=line('Notes',r.notes);\n  $('view').innerHTML=h;\n  $('view').style.display='block';\n  $('mainBtns').style.display='flex';\n  $('editBox').style.display='none';\n}\n\nfunction loadEntry(){\n  google.script.run.withSuccessHandler(r=>{\n    if(!r){ $('view').innerText='Entry not found.'; $('mainBtns').style.display='none'; return; }\n    entry=r; render();\n  }).withFailureHandler(()=>{\n    $('view').innerText='Could not load entry. Check connection.';\n  }).getEntryBySr(SR);\n}\n\nfunction fill(id,arr){\n  $(id).innerHTML='<option value=\"\">Select<\/option>'+arr.map(x=>'<option>'+esc(x)+'<\/option>').join('');\n}\nfunction toggleType(){\n  const t=$('type').value;\n  $('transferRow').style.display=t==='TRANSFER'?'flex':'none';\n  $('accountForRow').style.display=t==='TRANSFER'?'none':'flex';\n  $('accountLabel').innerText=t==='INCOME'?'TO':'FROM';\n  $('forLabel').innerText=t==='INCOME'?'SOURCE':'FOR';\n}\nfunction fillForm(){\n  const r=entry, f=String(r.for||'');\n  const [dd,mm,yyyy]=r.date.split('-');\n  $('date').value=yyyy+'-'+mm+'-'+dd;\n  $('amount').value=r.amount;\n  $('notes').value=r.notes||'';\n  $('type').value=r.type;\n  toggleType();\n  if(r.type==='TRANSFER'){ $('from').value=r.from; $('to').value=f.startsWith('TO: ')?f.slice(4):''; }\n  else if(r.type==='INCOME'){ $('account').value=r.from; $('for').value=f.startsWith('SOURCE: ')?f.slice(8):''; }\n  else { $('account').value=r.from; $('for').value=f; }\n}\nfunction startEdit(){\n  $('msg').innerText='';\n  $('view').style.display='none';\n  $('mainBtns').style.display='none';\n  $('editBox').style.display='block';\n  if(listsLoaded){ fillForm(); return; }\n  google.script.run.withSuccessHandler(l=>{\n    ['account','from','to'].forEach(i=>fill(i,l.fromList));\n    fill('for',l.forList);\n    listsLoaded=true;\n    fillForm();\n  }).getLists();\n}\nfunction cancelEdit(){ $('msg').innerText=''; render(); }\n\nfunction saveEdit(){\n  const g=id=>$(id).value;\n  if(!g('date')||!g('amount')){ alert('Fill DATE and AMOUNT'); return; }\n  const data={date:g('date'),amount:g('amount'),type:g('type'),account:g('account'),from:g('from'),to:g('to'),for:g('for'),notes:g('notes')};\n  const b=$('saveBtn'); b.disabled=true;\n  google.script.run.withSuccessHandler(m=>{\n    b.disabled=false;\n    $('msg').innerText=m;\n    $('editBox').style.display='none';\n    loadEntry();\n  }).withFailureHandler(()=>{\n    b.disabled=false;\n    alert('Could not save the update \u2014 check your connection and try again.');\n  }).updateEntryRow(entry.row, data);\n}\n\nfunction delEntry(){\n  if(!confirm('Delete this entry?')) return;\n  const b=$('delBtn'); b.disabled=true; b.innerText='...';\n  google.script.run.withSuccessHandler(()=>{\n    $('view').innerHTML='<p style=\"text-align:center\">Entry deleted.<\/p>';\n    $('mainBtns').style.display='none';\n    $('msg').innerText='Deleted';\n    setTimeout(closeTab,600);\n  }).withFailureHandler(()=>{\n    b.disabled=false; b.innerText='\ud83d\uddd1\ufe0f';\n    alert('Could not delete \u2014 check your connection and try again.');\n  }).deleteEntryRow(entry.row);\n}\n\nloadEntry();\n<\/script><\/body><\/html>";
 installShim();
 </script>
 
@@ -231,18 +231,19 @@ button{border-radius:14px;font-weight:600;font-family:inherit}
 #themeSeg button{flex:1;margin:0;padding:8px 2px;font-size:11px;line-height:1.5;background:var(--bg);color:var(--text);border:2px solid transparent;border-radius:12px}
 #themeSeg button.on{border-color:var(--accent)}
 
-
-
-
-
-
-
-
-
-
-
-
-
+/* Liquid Glass */
+[data-theme="glass"]{--bg:rgba(255,255,255,.35);--text:#0b1230;--card:rgba(255,255,255,.45);--border:rgba(255,255,255,.75);--border2:rgba(255,255,255,.6);--accent:#0060df;--accent-bg:rgba(255,255,255,.5);--accent-border:rgba(255,255,255,.8);--tab-bg:rgba(255,255,255,.45)}
+html[data-theme="glass"]{min-height:100%;background:#fff}
+[data-theme="glass"] body{background:transparent}
+[data-theme="glass"] label,[data-theme="glass"] .sumItem .lbl,[data-theme="glass"] .setLabel{color:#2c355c}
+[data-theme="glass"] :is(input,select,textarea,.sumItem,.balCard,.budRow,.accSection,.apRow:not(.apPaid):not(.apUnpaid),#gearBtn,.delbtn,.editbtn){border:1px solid var(--border);box-shadow:inset 0 1px 1px rgba(255,255,255,.9),0 4px 16px rgba(40,50,120,.12);-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%)}
+[data-theme="glass"] .tabs{background:rgba(255,255,255,.92);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%)}
+[data-theme="glass"] #setMenu{background:rgba(255,255,255,.86);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%)}
+[data-theme="glass"] button:not(.setItem):not(.delbtn):not(.editbtn):not(.del):not(#gearBtn):not(#themeSeg button){background:linear-gradient(180deg,rgba(40,140,255,.95),rgba(0,96,223,.92));color:#fff;border:1px solid rgba(255,255,255,.6);box-shadow:inset 0 1px 1px rgba(255,255,255,.7),0 6px 18px rgba(0,80,200,.28)}
+[data-theme="glass"] :is(.checkOk,.apPaid){background:rgba(214,250,226,.75)!important;color:#0f5c2c!important}
+[data-theme="glass"] :is(.checkBad,.apUnpaid){background:rgba(255,224,222,.78)!important;color:#9d1c14!important}
+[data-theme="glass"]{--card:rgba(255,255,255,.7);--border:rgba(60,60,90,.14);--border2:rgba(60,60,90,.12);--tab-bg:#fff}
+[data-theme="glass"] :is(input,select,textarea,.sumItem,.balCard,.budRow,.accSection,.apRow:not(.apPaid):not(.apUnpaid),#gearBtn,.delbtn,.editbtn){background:linear-gradient(180deg,#fff,rgba(246,247,251,.85));box-shadow:inset 0 1px 1px #fff,inset 0 -2px 5px rgba(60,60,90,.07),0 6px 18px rgba(30,40,90,.11)}
 
 /* smaller account boxes */
 #entryBalances{margin-top:0;gap:6px}
@@ -254,15 +255,16 @@ input[type=date],input[type=month]{-webkit-appearance:none;appearance:none;displ
 input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:20px}
 .fieldRow>div{overflow:hidden}
 
-
-
-
-
-
-
-
-
-
+/* Liquid Glass, dark and see-through */
+:root[data-theme="glass"][data-tone="dark"]{--bg:rgba(255,255,255,.05);--text:#f5f6fa;--card:rgba(255,255,255,.08);--border:rgba(255,255,255,.18);--border2:rgba(255,255,255,.12);--accent:#64b0ff;--accent-bg:rgba(100,176,255,.16);--accent-border:rgba(100,176,255,.35);--tab-bg:rgba(255,255,255,.08);color-scheme:dark;background:#05060a}
+:root[data-theme="glass"][data-tone="dark"]::before{content:"";position:fixed;inset:-10%;z-index:-1;background:radial-gradient(circle at 15% 12%,rgba(150,165,200,.30) 0,transparent 36%),radial-gradient(circle at 90% 48%,rgba(120,135,175,.24) 0,transparent 38%),radial-gradient(circle at 20% 88%,rgba(150,160,190,.22) 0,transparent 36%),#05060a}
+:root[data-tone="dark"] :is(label,.sumItem .lbl,.setLabel){color:#aab0c2}
+:root[data-theme="glass"][data-tone="dark"] :is(input,select,textarea,.sumItem,.balCard,.budRow,.accSection,.apRow:not(.apPaid):not(.apUnpaid),#gearBtn,.delbtn,.editbtn){background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04));box-shadow:inset 0 1px 1px rgba(255,255,255,.22),0 6px 18px rgba(0,0,0,.45)}
+:root[data-tone="dark"] option{background:#1c1c1e;color:#fff}
+:root[data-theme="glass"][data-tone="dark"] .tabs{background:rgba(10,12,18,.65)}
+:root[data-theme="glass"][data-tone="dark"] #setMenu{background:rgba(28,30,40,.92)}
+:root[data-theme="glass"][data-tone="dark"] :is(.checkOk,.apPaid){background:rgba(48,209,88,.18)!important;color:#9cf0b5!important}
+:root[data-theme="glass"][data-tone="dark"] :is(.checkBad,.apUnpaid){background:rgba(255,69,58,.18)!important;color:#ffaaa4!important}
 
 /* wish rows: name, short, value; green fill shows how much is covered */
 #wishMoney{font-size:18px;font-weight:700}
@@ -283,7 +285,7 @@ input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:20px}
 #wishPop{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.45);padding:90px 14px 14px;box-sizing:border-box}
 #wishPop[hidden]{display:none}
 .popCard{max-width:392px;margin:auto;padding:16px;border-radius:20px;background:#fff;color:var(--text);box-shadow:0 20px 50px rgba(0,0,0,.35)}
-[data-theme="dark"] .popCard{background:#1c1c1e}
+[data-theme="dark"] .popCard,[data-tone="dark"] .popCard{background:#1c1c1e}
 .popTitle{font-size:18px;font-weight:700}
 .popRow{display:flex;gap:8px}
 .popRow>div{min-width:0}
@@ -291,27 +293,21 @@ input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:20px}
 .popRow button{margin-top:12px;font-size:16px;padding:12px}
 :root .popRow button.popCancel{background:#8e8e93!important}
 
-/* page curl on swipe */
-html.turning .tabs{view-transition-name:navbar}
-html.turning .topBar{view-transition-name:topbar}
-::view-transition-group(navbar),::view-transition-group(topbar){z-index:10}
-#pageFlap,#pageShade{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none}
-#pageFlap{view-transition-name:pageflap;--paper:#f4f1ea;--dim:#c9c4b8;--lit:#fffdf8;
-  background:linear-gradient(90deg,var(--dim) 0,var(--paper) 14%,var(--lit) 52%,var(--paper) 74%,var(--dim) 92%,#6f685c 100%)}
-[data-theme="dark"] #pageFlap{--paper:#2c2c30;--dim:#1b1b1e;--lit:#47474d}
-[data-theme="book"] #pageFlap{--paper:#ecdbb4;--dim:#c8ac76;--lit:#fbf0d3}
-[data-theme="coin"] #pageFlap{--paper:#6f726b;--dim:#454843;--lit:#b9b8ad}
-#pageShade{view-transition-name:pageshade;background:linear-gradient(90deg,rgba(0,0,0,.45),rgba(0,0,0,.14) 40%,transparent)}
-html.turning::view-transition-group(*){animation-duration:.85s}
-html.turning::view-transition-old(root),html.turning::view-transition-new(root){animation:none;mix-blend-mode:normal;opacity:1}
-html.turning::view-transition-image-pair(root){isolation:auto}
-html.turning::view-transition-old(root){z-index:2}
-html.turning::view-transition-new(root){z-index:1}
-html.turning.turn-back::view-transition-old(root){z-index:1}
-html.turning.turn-back::view-transition-new(root){z-index:2}
-html.turning::view-transition-group(pageshade){z-index:3;transform-origin:0 0;animation:none}
-html.turning::view-transition-group(pageflap){z-index:4;transform-origin:0 0;animation:none;filter:drop-shadow(-8px 0 12px rgba(0,0,0,.35))}
-html.turning::view-transition-old(pageflap),html.turning::view-transition-new(pageflap),html.turning::view-transition-old(pageshade),html.turning::view-transition-new(pageshade){animation:none;width:100%;height:100%}
+/* book page turn on swipe */
+html.turn-next .tabs,html.turn-back .tabs{view-transition-name:navbar}
+html.turn-next .topBar,html.turn-back .topBar{view-transition-name:topbar}
+::view-transition-group(navbar),::view-transition-group(topbar){z-index:5}
+html:is(.turn-next,.turn-back)::view-transition-group(root){perspective:1600px;animation-duration:.6s}
+html:is(.turn-next,.turn-back)::view-transition-image-pair(root){transform-style:preserve-3d;isolation:auto}
+html:is(.turn-next,.turn-back)::view-transition-old(root),html:is(.turn-next,.turn-back)::view-transition-new(root){mix-blend-mode:normal;transform-origin:left center;backface-visibility:hidden;animation:none}
+/* forward: the current page lifts and turns away, showing the next one under it */
+html.turn-next::view-transition-old(root){z-index:2;animation:pageOut .6s cubic-bezier(.45,.05,.35,1) both}
+html.turn-next::view-transition-new(root){z-index:1}
+/* back: the previous page turns back over the current one */
+html.turn-back::view-transition-old(root){z-index:1}
+html.turn-back::view-transition-new(root){z-index:2;animation:pageIn .6s cubic-bezier(.45,.05,.35,1) both}
+@keyframes pageOut{from{transform:rotateY(0);filter:brightness(1);box-shadow:0 0 0 rgba(0,0,0,0)}to{transform:rotateY(-100deg);filter:brightness(.65);box-shadow:24px 0 40px rgba(0,0,0,.45)}}
+@keyframes pageIn{from{transform:rotateY(-100deg);filter:brightness(.65);box-shadow:24px 0 40px rgba(0,0,0,.45)}to{transform:rotateY(0);filter:brightness(1);box-shadow:0 0 0 rgba(0,0,0,0)}}
 
 /* Old Book: parchment, brown ink, old serif type */
 #themeSeg{flex-wrap:wrap}
@@ -365,75 +361,12 @@ html #themeSeg button{flex:1 1 0;min-width:0;height:42px;padding:0;font-size:20p
 .topBar{justify-content:flex-end!important;gap:8px}
 #reloadBtn{width:40px;height:40px;margin:0;padding:0;border-radius:50%;font-size:22px;line-height:1;background:var(--card);color:var(--accent);border:1px solid var(--border2);flex:none}
 #gearBtn{flex:none}
-
-
+html[data-theme="glass"] .topBar #reloadBtn{background:linear-gradient(180deg,#fff,rgba(246,247,251,.85));color:var(--accent);border:1px solid var(--border);box-shadow:inset 0 1px 1px #fff,0 6px 18px rgba(30,40,90,.11)}
+html[data-theme="glass"][data-tone="dark"] .topBar #reloadBtn{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04));box-shadow:inset 0 1px 1px rgba(255,255,255,.22),0 6px 18px rgba(0,0,0,.45)}
 html[data-theme="book"] .topBar #reloadBtn{background:#f8eed6;color:var(--accent);border:1px solid var(--border);border-radius:50%;letter-spacing:0}
-
-
+html[data-theme="glass"] .topBar #reloadBtn{background:linear-gradient(180deg,#fff,rgba(246,247,251,.85))!important;color:var(--accent)!important;border:1px solid var(--border)!important}
+html[data-theme="glass"][data-tone="dark"] .topBar #reloadBtn{background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.04))!important}
 html[data-theme="book"] .topBar #reloadBtn{background:#f8eed6!important;color:var(--accent)!important;border:1px solid var(--border)!important;border-radius:50%!important}
-
-/* Metal Book: patina metal page with stamped border and raised lettering */
-[data-theme="coin"]{--bg:#2b2d2b;--text:#e3e0d5;--card:#383b37;--border:#85826f;--border2:#5c5d52;--accent:#8cc7b1;--accent-bg:#2f453d;--accent-border:#55796b;--tab-bg:#262826;--serif:"IM Fell English","Hoefler Text",Baskerville,Georgia,serif;color-scheme:dark}
-html[data-theme="coin"]{min-height:100%;background:#2b2c2c}
-[data-theme="coin"] body{background:transparent;font-family:var(--serif)}
-[data-theme="coin"] :is(input,select,textarea,button,label,h3,span,div,b){font-family:var(--serif)}
-[data-theme="coin"] :is(label,.sumItem .lbl,.setLabel,.wishHead,.apHead){color:#b9b5a3;letter-spacing:1px;font-variant:small-caps;font-size:14px}
-[data-theme="coin"] h3{text-align:center;font-weight:400;letter-spacing:3px;text-transform:uppercase;font-size:24px;color:#d8d4c4;border-bottom:3px double var(--border);padding-bottom:8px;margin-bottom:12px;text-shadow:0 -1px 0 #000,0 1px 0 rgba(255,255,255,.18)}
-[data-theme="coin"] :is(input,select,textarea){background:rgba(20,22,20,.55);border:1px solid var(--border2);border-radius:8px;color:var(--text);box-shadow:inset 0 2px 5px rgba(0,0,0,.45);font-size:17px}
-[data-theme="coin"] :is(.sumItem,.balCard,.budRow,.accSection){background:linear-gradient(160deg,rgba(92,95,86,.62),rgba(48,52,48,.62));border:1px solid var(--border);border-radius:10px;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 3px 8px rgba(0,0,0,.45)}
-[data-theme="coin"] .sumItem .val{color:var(--accent)}
-html[data-theme="coin"] button:not(.setItem):not(.delbtn):not(.editbtn):not(.del):not(#gearBtn):not(#reloadBtn):not(#themeSeg button){background:linear-gradient(180deg,#d6d3c6,#99978a 55%,#7d7c71)!important;color:#1e201d!important;border:1px solid #e8e5d8!important;box-shadow:inset 0 1px 0 #fff,inset 0 -2px 4px rgba(0,0,0,.35),0 4px 10px rgba(0,0,0,.45);letter-spacing:1px}
-html[data-theme="coin"] :is(#gearBtn,#reloadBtn){background:radial-gradient(circle at 35% 28%,#8b8d82,#3a3d38 70%)!important;color:#ece9dc!important;border:2px solid #a9a795!important}
-html[data-theme="coin"] :is(.delbtn,.editbtn,.apRow .del){background:rgba(20,22,20,.6);border:1px solid var(--border2);color:var(--text)}
-[data-theme="coin"] .tabs{background:rgba(30,32,30,.96);border-top:3px double var(--border)}
-[data-theme="coin"] :is(#setMenu,.popCard){background:#323531;border:2px solid var(--border);color:var(--text)}
-[data-theme="coin"] #themeSeg button{background:#272926}
-html[data-theme="coin"] .wishRow{background:linear-gradient(90deg,rgba(94,178,146,.48) var(--fill),transparent var(--fill)),rgba(52,56,51,.78);border-color:var(--border2);font-size:15px}
-html[data-theme="coin"] .apRow.apBar{background:linear-gradient(90deg,rgba(94,178,146,.48) var(--fill),transparent var(--fill)),rgba(52,56,51,.78)!important}
-html[data-theme="coin"] :is(.wishRow,.apRow.apBar).full{border-color:#8cc7b1}
-html[data-theme="coin"] .wishRow.full .wShort{color:#b4ead5}
-html[data-theme="coin"] .checkOk{background:rgba(94,178,146,.28)!important;color:#c4eedd!important}
-html[data-theme="coin"] .checkBad{background:rgba(170,95,70,.3)!important;color:#f0c3b4!important}
-
-html[data-theme="coin"]{background:#171b1b}
-/* the metal page: light falls from the top left, shadow gathers at the spine and edges */
-html[data-theme="coin"]::before{content:"";position:fixed;inset:0;z-index:-2;background:
- linear-gradient(90deg,rgba(4,10,10,.85),rgba(4,10,10,.35) 22px,rgba(190,225,218,.10) 40px,transparent 72px),
- radial-gradient(ellipse at 28% 18%,rgba(200,232,226,.15),transparent 46%),
- radial-gradient(ellipse at 74% 62%,rgba(170,215,205,.12),transparent 38%),
- radial-gradient(ellipse at center,transparent 50%,rgba(3,8,8,.62) 100%),
- url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27180%27%20height%3D%27180%27%3E%3Cfilter%20id%3D%27a%27%20x%3D%270%27%20y%3D%270%27%20width%3D%27100%25%27%20height%3D%27100%25%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.8%27%20numOctaves%3D%272%27%20stitchTiles%3D%27stitch%27/%3E%3CfeColorMatrix%20values%3D%270%200%200%200%20.85%20%200%200%200%200%20.95%20%200%200%200%200%20.92%20%20.9%200%200%200%20-.38%27/%3E%3C/filter%3E%3Crect%20width%3D%27180%27%20height%3D%27180%27%20filter%3D%27url%28%23a%29%27/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27460%27%20height%3D%27460%27%3E%3Cfilter%20id%3D%27a%27%20x%3D%270%27%20y%3D%270%27%20width%3D%27100%25%27%20height%3D%27100%25%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.017%27%20numOctaves%3D%274%27%20seed%3D%2723%27%20stitchTiles%3D%27stitch%27/%3E%3CfeColorMatrix%20values%3D%270%200%200%200%20.05%20%200%200%200%200%20.09%20%200%200%200%200%20.09%20%202.8%200%200%200%20-1.25%27/%3E%3C/filter%3E%3Crect%20width%3D%27460%27%20height%3D%27460%27%20filter%3D%27url%28%23a%29%27/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27420%27%20height%3D%27420%27%3E%3Cfilter%20id%3D%27a%27%20x%3D%270%27%20y%3D%270%27%20width%3D%27100%25%27%20height%3D%27100%25%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%27.012%27%20numOctaves%3D%275%27%20seed%3D%277%27%20stitchTiles%3D%27stitch%27/%3E%3CfeColorMatrix%20values%3D%270%200%200%200%20.20%20%200%200%200%200%20.52%20%200%200%200%200%20.45%20%201.7%200%200%200%20-0.72%27/%3E%3C/filter%3E%3Crect%20width%3D%27420%27%20height%3D%27420%27%20filter%3D%27url%28%23a%29%27/%3E%3C/svg%3E"),#34494a}
-/* stamped medallion border and ruled frame */
-html[data-theme="coin"]::after{content:"";position:fixed;left:3px;right:3px;top:calc(env(safe-area-inset-top) + 3px);bottom:calc(74px + env(safe-area-inset-bottom));z-index:-1;pointer-events:none;background:
- url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2722%27%20height%3D%2722%27%3E%3Ccircle%20cx%3D%2711.8%27%20cy%3D%2711.8%27%20r%3D%278.6%27%20fill%3D%27%230d1c1b%27%20opacity%3D%27.75%27/%3E%3Ccircle%20cx%3D%2710.4%27%20cy%3D%2710.4%27%20r%3D%278.6%27%20fill%3D%27%23a9c9c2%27%20opacity%3D%27.75%27/%3E%3Ccircle%20cx%3D%2711%27%20cy%3D%2711%27%20r%3D%278.2%27%20fill%3D%27%233f625d%27/%3E%3Ccircle%20cx%3D%2711%27%20cy%3D%2711%27%20r%3D%275.6%27%20fill%3D%27none%27%20stroke%3D%27%23152826%27%20stroke-width%3D%271%27/%3E%3Ccircle%20cx%3D%2711.5%27%20cy%3D%2711.5%27%20r%3D%275.6%27%20fill%3D%27none%27%20stroke%3D%27%238db3ab%27%20stroke-width%3D%27.6%27/%3E%3Cpath%20d%3D%27M11%207.2l1.1%202.7%202.7%201.1-2.7%201.1-1.1%202.7-1.1-2.7-2.7-1.1%202.7-1.1z%27%20fill%3D%27%239dc0b8%27/%3E%3C/svg%3E") left top/22px 22px repeat-y,url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2722%27%20height%3D%2722%27%3E%3Ccircle%20cx%3D%2711.8%27%20cy%3D%2711.8%27%20r%3D%278.6%27%20fill%3D%27%230d1c1b%27%20opacity%3D%27.75%27/%3E%3Ccircle%20cx%3D%2710.4%27%20cy%3D%2710.4%27%20r%3D%278.6%27%20fill%3D%27%23a9c9c2%27%20opacity%3D%27.75%27/%3E%3Ccircle%20cx%3D%2711%27%20cy%3D%2711%27%20r%3D%278.2%27%20fill%3D%27%233f625d%27/%3E%3Ccircle%20cx%3D%2711%27%20cy%3D%2711%27%20r%3D%275.6%27%20fill%3D%27none%27%20stroke%3D%27%23152826%27%20stroke-width%3D%271%27/%3E%3Ccircle%20cx%3D%2711.5%27%20cy%3D%2711.5%27%20r%3D%275.6%27%20fill%3D%27none%27%20stroke%3D%27%238db3ab%27%20stroke-width%3D%27.6%27/%3E%3Cpath%20d%3D%27M11%207.2l1.1%202.7%202.7%201.1-2.7%201.1-1.1%202.7-1.1-2.7-2.7-1.1%202.7-1.1z%27%20fill%3D%27%239dc0b8%27/%3E%3C/svg%3E") right top/22px 22px repeat-y,
- url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2722%27%20height%3D%2722%27%3E%3Ccircle%20cx%3D%2711.8%27%20cy%3D%2711.8%27%20r%3D%278.6%27%20fill%3D%27%230d1c1b%27%20opacity%3D%27.75%27/%3E%3Ccircle%20cx%3D%2710.4%27%20cy%3D%2710.4%27%20r%3D%278.6%27%20fill%3D%27%23a9c9c2%27%20opacity%3D%27.75%27/%3E%3Ccircle%20cx%3D%2711%27%20cy%3D%2711%27%20r%3D%278.2%27%20fill%3D%27%233f625d%27/%3E%3Ccircle%20cx%3D%2711%27%20cy%3D%2711%27%20r%3D%275.6%27%20fill%3D%27none%27%20stroke%3D%27%23152826%27%20stroke-width%3D%271%27/%3E%3Ccircle%20cx%3D%2711.5%27%20cy%3D%2711.5%27%20r%3D%275.6%27%20fill%3D%27none%27%20stroke%3D%27%238db3ab%27%20stroke-width%3D%27.6%27/%3E%3Cpath%20d%3D%27M11%207.2l1.1%202.7%202.7%201.1-2.7%201.1-1.1%202.7-1.1-2.7-2.7-1.1%202.7-1.1z%27%20fill%3D%27%239dc0b8%27/%3E%3C/svg%3E") left top/22px 22px repeat-x,linear-gradient(transparent,transparent);
- outline:1px solid rgba(160,200,192,.35);box-shadow:inset 0 0 0 23px transparent}
-[data-theme="coin"] body{padding-left:30px;padding-right:30px;padding-top:30px}
-/* raised (embossed) writing: light on the upper edge, shadow below */
-html[data-theme="coin"] body, html[data-theme="coin"] body :is(label,span,div,b,h3,button,input,select,textarea,.val,.lbl){text-shadow:-1px -1px 0 rgba(225,248,242,.28),1px 1px 0 rgba(0,8,8,.9),2px 2px 2px rgba(0,8,8,.55)}
-html[data-theme="coin"]{--text:#dcebe6;--bg:#2c4140;--card:#34494a;--border:#7fa59d;--border2:#58766f;--accent:#a6e0cd}
-html[data-theme="coin"] :is(label,.sumItem .lbl,.setLabel,.wishHead,.apHead){color:#c3dad4}
-html[data-theme="coin"] h3{color:#dcebe6}
-/* pressed into the metal: fields */
-html[data-theme="coin"] :is(input,select,textarea){background:rgba(8,22,22,.38);border:1px solid rgba(140,180,172,.35);border-radius:4px;box-shadow:inset 2px 2px 5px rgba(0,6,6,.75),inset -1px -1px 1px rgba(200,235,228,.22)}
-/* raised from the metal: panels and rows */
-html[data-theme="coin"] :is(.sumItem,.balCard,.budRow,.accSection){background:rgba(110,160,150,.14);border:1px solid rgba(150,190,182,.35);border-radius:4px;box-shadow:inset 1px 1px 0 rgba(215,245,238,.35),inset -1px -1px 0 rgba(0,8,8,.6),3px 3px 7px rgba(0,8,8,.55)}
-html[data-theme="coin"] button:not(.setItem):not(.delbtn):not(.editbtn):not(.del):not(#gearBtn):not(#reloadBtn):not(#themeSeg button){background:linear-gradient(160deg,#6f9990,#3d5f5a 55%,#2a4542)!important;color:#eefaf6!important;border:1px solid #8fb8af!important;border-radius:4px;box-shadow:inset 1px 1px 0 rgba(225,250,244,.55),inset -2px -2px 3px rgba(0,10,10,.55),3px 4px 8px rgba(0,8,8,.6)}
-html[data-theme="coin"] #wishPlus{border-radius:50%!important;right:max(30px,calc(50% - 180px))}
-html[data-theme="coin"] :is(#gearBtn,#reloadBtn){background:radial-gradient(circle at 35% 28%,#86aea5,#2b4441 72%)!important;color:#eefaf6!important;border:2px solid #7fa59d!important;box-shadow:3px 3px 7px rgba(0,8,8,.6)}
-html[data-theme="coin"] .tabs{padding-top:28px;background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%2722%27%20height%3D%2722%27%3E%3Ccircle%20cx%3D%2711.8%27%20cy%3D%2711.8%27%20r%3D%278.6%27%20fill%3D%27%230d1c1b%27%20opacity%3D%27.75%27/%3E%3Ccircle%20cx%3D%2710.4%27%20cy%3D%2710.4%27%20r%3D%278.6%27%20fill%3D%27%23a9c9c2%27%20opacity%3D%27.75%27/%3E%3Ccircle%20cx%3D%2711%27%20cy%3D%2711%27%20r%3D%278.2%27%20fill%3D%27%233f625d%27/%3E%3Ccircle%20cx%3D%2711%27%20cy%3D%2711%27%20r%3D%275.6%27%20fill%3D%27none%27%20stroke%3D%27%23152826%27%20stroke-width%3D%271%27/%3E%3Ccircle%20cx%3D%2711.5%27%20cy%3D%2711.5%27%20r%3D%275.6%27%20fill%3D%27none%27%20stroke%3D%27%238db3ab%27%20stroke-width%3D%27.6%27/%3E%3Cpath%20d%3D%27M11%207.2l1.1%202.7%202.7%201.1-2.7%201.1-1.1%202.7-1.1-2.7-2.7-1.1%202.7-1.1z%27%20fill%3D%27%239dc0b8%27/%3E%3C/svg%3E") left 3px/22px 22px repeat-x,linear-gradient(180deg,#2d4442,#172524);border-top:3px double #6f948c}
-html[data-theme="coin"] :is(#setMenu,.popCard){background:#2f4745;border:3px double #7fa59d;border-radius:6px}
-html[data-theme="coin"] #themeSeg button{background:#223634}
-html[data-theme="coin"] .wishHead,html[data-theme="coin"] .wishRow:not(.plain){grid-template-columns:minmax(0,1fr) 64px 66px 70px;gap:4px}
-html[data-theme="coin"] .wishRow{background:linear-gradient(90deg,rgba(70,205,165,.45) var(--fill),transparent var(--fill)),rgba(12,30,30,.35);border-radius:4px;padding:10px 8px;box-shadow:inset 1px 1px 0 rgba(215,245,238,.28),3px 3px 6px rgba(0,8,8,.5)}
-html[data-theme="coin"] .apRow.apBar{background:linear-gradient(90deg,rgba(70,205,165,.45) var(--fill),transparent var(--fill)),rgba(12,30,30,.35)!important;border-radius:4px}
-html[data-theme="coin"] .apCols{grid-template-columns:24px minmax(0,1fr) 54px 38px 38px 48px;gap:3px}
-html[data-theme="coin"] .apRow .apBtns button{width:23px}
-[data-theme="coin"] #pageFlap{--paper:#4f716c;--dim:#243b39;--lit:#9cc3ba}
-html[data-theme="coin"] .apHead{font-size:10px!important;letter-spacing:0!important;font-variant:normal!important}
-html[data-theme="coin"] body{padding-bottom:125px}
-html[data-theme="coin"] #wishPlus{bottom:calc(112px + env(safe-area-inset-bottom))}
-html[data-theme="coin"]::after{bottom:calc(92px + env(safe-area-inset-bottom))}
 </style></head><body>
 <div class="topBar">
 <div id="pendingBadge" onclick="syncPending()">⏳ 0 waiting — tap to sync</div>
@@ -444,8 +377,9 @@ html[data-theme="coin"]::after{bottom:calc(92px + env(safe-area-inset-bottom))}
   <div id="themeSeg">
     <button data-t="light" onclick="setTheme('light')" title="Light" aria-label="Light">☀️</button>
     <button data-t="dark" onclick="setTheme('dark')" title="Dark" aria-label="Dark">🌙</button>
+    <button data-t="glass" onclick="setTheme('glass')" title="Glass Light" aria-label="Glass Light">💧</button>
+    <button data-t="glassdark" onclick="setTheme('glassdark')" title="Glass Dark" aria-label="Glass Dark">🌌</button>
     <button data-t="book" onclick="setTheme('book')" title="Old Book" aria-label="Old Book">📖</button>
-    <button data-t="coin" onclick="setTheme('coin')" title="Metal Book" aria-label="Metal Book">📗</button>
   </div>
 </div>
 </div>
@@ -685,10 +619,12 @@ function openEntry(sr){
 
 function setTheme(t){
   const root=document.documentElement;
-  // the removed glass themes fall back to the plain light or dark theme
-  if(t==='glass') t='light'; if(t==='glassdark') t='dark';
-  if(t==='dark'||t==='book'||t==='coin') root.setAttribute('data-theme',t);
-  else { t='light'; root.removeAttribute('data-theme'); }
+  if(t==='glassdark'){ root.setAttribute('data-theme','glass'); root.setAttribute('data-tone','dark'); }
+  else {
+    root.removeAttribute('data-tone');
+    if(t==='dark'||t==='glass'||t==='book') root.setAttribute('data-theme',t);
+    else { t='light'; root.removeAttribute('data-theme'); }
+  }
   try{ localStorage.setItem('mw_theme',t); }catch(e){}
   document.querySelectorAll('#themeSeg button').forEach(x=>x.classList.toggle('on',x.dataset.t===t));
 }
@@ -950,40 +886,16 @@ function cancelEdit(){
   document.getElementById('date').valueAsDate=new Date();
 }
 
-// swipe animation: a paper page that curls, folds over and casts a shadow
+// swipe animation: the screen turns like a book page, hinged on the left edge
 let pageTurn=null;
 function turnPage(name,forward){
   const go=()=>{ showTab(name); window.scrollTo(0,0); };
-  const root=document.documentElement;
   if(!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches){ go(); return; }
-  if(pageTurn) pageTurn.skipTransition();
-  let parts=[];
-  root.classList.add('turning');
-  const vt=pageTurn=document.startViewTransition(()=>{
-    go();
-    // the folded-over back of the sheet and the shadow it throws
-    parts=['pageFlap','pageShade'].map(id=>{ const d=document.createElement('div'); d.id=id; document.body.append(d); return d; });
-  });
-  vt.ready.then(()=>{
-    const W=innerWidth, H=innerHeight, N=36, sheet=[], flap=[], shade=[];
-    for(let i=0;i<=N;i++){
-      const t=i/N, e=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
-      const q=forward?e:1-e, bend=Math.sin(Math.PI*q);
-      const mid=W*(1-1.4*q), slant=bend*W*.34;         // bottom corner lifts first
-      const top=mid+slant/2, bot=mid-slant/2;
-      const w=Math.max(.01,Math.pow(bend,.7)*W*.46);   // width of the curled part
-      const m='matrix('+(w/W)+',0,'+(-slant/H)+',1,'+(top-w)+',0)';
-      sheet.push({clipPath:'polygon(-40px 0px,'+top+'px 0px,'+bot+'px '+H+'px,-40px '+H+'px)'});
-      flap.push({transform:m,opacity:bend>.01?1:0});
-      shade.push({transform:'matrix('+(w*.8/W)+',0,'+(-slant/H)+',1,'+(top-1)+',0)',opacity:Math.min(1,bend*1.5)});
-    }
-    const run=(pseudo,frames)=>root.animate(frames,{duration:850,easing:'linear',fill:'both',pseudoElement:pseudo});
-    run(forward?'::view-transition-old(root)':'::view-transition-new(root)',sheet);
-    run('::view-transition-group(pageflap)',flap);
-    run('::view-transition-group(pageshade)',shade);
-  }).catch(()=>{});
-  root.classList.toggle('turn-back',!forward);
-  vt.finished.finally(()=>{ parts.forEach(d=>d.remove()); if(pageTurn===vt) root.classList.remove('turning','turn-back'); });
+  const root=document.documentElement;
+  root.classList.remove('turn-next','turn-back');
+  root.classList.add(forward?'turn-next':'turn-back');
+  const vt=pageTurn=document.startViewTransition(go);
+  vt.finished.finally(()=>{ if(pageTurn===vt) root.classList.remove('turn-next','turn-back'); });
 }
 (function initSwipe(){
   const order=['entry','wish','history','summary'];
