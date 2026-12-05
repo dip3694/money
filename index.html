@@ -363,6 +363,9 @@ html .wishRow .wAct .delbtn{width:30px;height:30px;margin:0;padding:0;font-size:
 #lockScreen{position:fixed;inset:0;z-index:2147483647;display:flex;flex-direction:column;align-items:center;padding:110px 30px 30px;box-sizing:border-box;background:#f2f2f7;color:#000}
 [data-theme="dark"] #lockScreen{background:#000;color:#fff}
 [data-theme="book"] #lockScreen{background:#f3e6c8;color:#3b2a1a}
+#hintText{margin-top:10px;font-size:15px;text-align:center;max-width:280px;overflow-wrap:anywhere}
+#pinHint[hidden],#hintLabel[hidden]{display:none!important}
+html body #lockScreen button#forgotPin{margin-top:36px!important}
 .lockTitle{font-size:22px;font-weight:700;margin-bottom:12px}
 #lockPin{max-width:180px;text-align:center;font-size:28px;letter-spacing:10px}
 html body #lockScreen button.linkBtn{width:auto!important;margin-top:24px!important;background:none!important;border:0!important;box-shadow:none!important;color:var(--accent)!important;font-size:15px!important}
@@ -1322,6 +1325,7 @@ document.addEventListener('visibilitychange',function(){
   <div class="popTitle" id="pinTitle"></div>
   <label id="pinLabel1"></label><input id="pin1" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
   <label id="pinLabel2">TYPE IT AGAIN</label><input id="pin2" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+  <label id="hintLabel">HINT (HELPS YOU REMEMBER)</label><input id="pinHint" type="text" maxlength="60" autocomplete="off" placeholder="e.g. old house number">
   <div class="pinMsg" id="pinMsg"></div>
   <div class="popRow"><button class="popCancel" onclick="document.getElementById('pinPop').hidden=true">Cancel</button><button id="pinOk" onclick="savePin()">Save</button></div>
 </div></div>
@@ -1329,6 +1333,8 @@ document.addEventListener('visibilitychange',function(){
   <div class="lockTitle">Enter PIN</div>
   <input id="lockPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="PIN">
   <div class="pinMsg" id="lockMsg"></div>
+  <button class="linkBtn" id="showHint" onclick="showHint()">Show hint</button>
+  <div id="hintText"></div>
   <button class="linkBtn" id="forgotPin" onclick="forgotPin()">Forgot PIN?</button>
 </div>
 <script>
@@ -1416,13 +1422,17 @@ async function pinHash(pin,salt){
   return Array.from(new Uint8Array(d)).map(x=>x.toString(16).padStart(2,'0')).join('');
 }
 function pinData(){ try{ return JSON.parse(store.get('mw_pin')); }catch(e){ return null; } }
-function lockNow(){ if(!pinData()) return; if(document.activeElement) document.activeElement.blur(); $id('lockPin').value=''; $id('lockMsg').textContent=''; $id('lockScreen').hidden=false; }
+function lockNow(){ if(!pinData()) return; if(document.activeElement) document.activeElement.blur(); $id('lockPin').value=''; $id('lockMsg').textContent=''; $id('hintText').textContent=''; $id('lockScreen').hidden=false; }
 $id('lockPin').addEventListener('input',async e=>{
   const v=e.target.value, p=pinData(); if(v.length<4||!p) return;
   if(await pinHash(v,p.salt)===p.hash){ $id('lockScreen').hidden=true; e.target.blur(); }
   else { $id('lockMsg').textContent='Wrong PIN'; }
   e.target.value='';
 });
+function showHint(){
+  const p=pinData();
+  $id('hintText').textContent=p&&p.hint?'Hint: '+p.hint:'No hint saved. After you get in, turn the PIN off and set it again with a hint.';
+}
 function forgotPin(){
   const t=prompt('Without the PIN, the only way in is to ERASE all data in this app, then restore your backup file.\n\nType ERASE to continue.');
   if(t!=='ERASE') return;
@@ -1434,9 +1444,9 @@ function openPin(){
   const on=!!pinData();
   $id('pinTitle').textContent=on?'Turn off PIN':'Set a 4-digit PIN';
   $id('pinLabel1').textContent=on?'CURRENT PIN':'NEW PIN';
-  $id('pin2').hidden=$id('pinLabel2').hidden=on;
+  $id('pin2').hidden=$id('pinLabel2').hidden=$id('pinHint').hidden=$id('hintLabel').hidden=on;
   $id('pinOk').textContent=on?'Turn off':'Save';
-  $id('pin1').value=$id('pin2').value=''; $id('pinMsg').textContent=''; $id('pinPop').hidden=false;
+  $id('pin1').value=$id('pin2').value=$id('pinHint').value=''; $id('pinMsg').textContent=''; $id('pinPop').hidden=false;
 }
 async function savePin(){
   const p=pinData(), a=$id('pin1').value, msg=$id('pinMsg');
@@ -1444,8 +1454,11 @@ async function savePin(){
   else {
     if(!/^\d{4}$/.test(a)){ msg.textContent='Enter 4 digits'; return; }
     if(a!==$id('pin2').value){ msg.textContent='The two PINs do not match'; return; }
+    const hint=$id('pinHint').value.trim();
+    if(!hint){ msg.textContent='Write a hint'; return; }
+    if(hint.replace(/\D/g,'').includes(a)){ msg.textContent='The hint must not contain the PIN'; return; }
     const salt=Array.from(crypto.getRandomValues(new Uint8Array(8))).join('.');
-    store.set('mw_pin',JSON.stringify({salt:salt,hash:await pinHash(a,salt)}));
+    store.set('mw_pin',JSON.stringify({salt:salt,hash:await pinHash(a,salt),hint:hint}));
   }
   $id('pinPop').hidden=true; pinState();
 }
