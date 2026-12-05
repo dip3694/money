@@ -264,7 +264,6 @@ input[type=date],input[type=month]{-webkit-appearance:none;appearance:none;displ
 input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:20px}
 .fieldRow>div{overflow:hidden}
 
-#wishMoney{font-size:18px;font-weight:700}
 .wishHead,.wishRow{display:grid;grid-template-columns:minmax(0,1fr) 80px 80px 72px;gap:6px;align-items:center}
 .wishHead{padding:12px 12px 0;font-size:11px;font-weight:600;color:#8e8e93}
 .wishHead span:nth-child(2),.wishHead span:nth-child(3),.wShort,.wValue{text-align:right}
@@ -277,7 +276,7 @@ input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:20px}
 .wishRow.full .wShort{color:#1e9e45;font-weight:700}
 .wAct{display:flex;justify-content:flex-end;gap:4px}
 .wishRow .delbtn{width:34px;height:34px;margin:0;padding:0}
-#wishPlus{position:fixed;z-index:40;right:max(18px,calc(50% - 196px));bottom:calc(92px + env(safe-area-inset-bottom));width:58px;height:58px;margin:0;padding:0;border-radius:50%;font-size:34px;font-weight:300;line-height:1;box-shadow:0 8px 22px rgba(0,0,0,.35)}
+:is(#wishPlus,#entryPlus){position:fixed;z-index:40;right:max(18px,calc(50% - 196px));bottom:calc(92px + env(safe-area-inset-bottom));width:58px;height:58px;margin:0;padding:0;border-radius:50%;font-size:34px;font-weight:300;line-height:1;box-shadow:0 8px 22px rgba(0,0,0,.35)}
 #wishList{padding-bottom:70px}
 #wishPop{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.45);padding:90px 14px 14px;box-sizing:border-box}
 #wishPop[hidden]{display:none}
@@ -305,7 +304,7 @@ html[data-theme="book"]::before{content:"";position:fixed;inset:0;z-index:-1;bac
 [data-theme="book"] :is(.sumItem .val){color:var(--accent)}
 [data-theme="book"] button:not(.setItem):not(.delbtn):not(.editbtn):not(.del):not(#gearBtn):not(#themeSeg button){background:#6e2a1b;color:#f8ecd0;border:3px double #d9bd85;border-radius:4px;letter-spacing:1px}
 [data-theme="book"] :is(.delbtn,.editbtn,#gearBtn){background:#f8eed6;color:var(--accent);border:1px solid var(--border);border-radius:3px}
-[data-theme="book"] #gearBtn,[data-theme="book"] #wishPlus{border-radius:50%}
+[data-theme="book"] #gearBtn,[data-theme="book"] :is(#wishPlus,#entryPlus){border-radius:50%}
 [data-theme="book"] .tabs{background:#ead7ad;border-top:3px double var(--border)}
 [data-theme="book"] :is(#setMenu,.popCard){background:#f6ead0;border:3px double var(--border);border-radius:6px}
 [data-theme="book"] .setItem{background:none;font-size:18px}
@@ -315,7 +314,7 @@ html[data-theme="book"]::before{content:"";position:fixed;inset:0;z-index:-1;bac
 :root[data-theme="book"] .wishRow.full .wShort{color:#3f5a1c}
 :root[data-theme="book"] :is(.checkOk,.apPaid){background:rgba(94,125,52,.28)!important;color:#2f4515!important}
 :root[data-theme="book"] :is(.checkBad,.apUnpaid){background:rgba(150,50,30,.16)!important;color:#7a2111!important}
-html[data-theme="book"] #wishPlus{border-radius:50%!important}
+html[data-theme="book"] :is(#wishPlus,#entryPlus){border-radius:50%!important}
 html[data-theme="book"] #entryBalances .sumItem{border-radius:3px}
 
 html .apRow.apBar{border:1px solid var(--border2);background:linear-gradient(90deg,rgba(52,199,89,.38) var(--fill),transparent var(--fill)),var(--bg)!important;color:var(--text)}
@@ -380,9 +379,53 @@ html body #lockScreen button.linkBtn{width:auto!important;margin-top:24px!import
 html .wishRow .wAct .delbtn{height:26px}
 html .wishRow:not(.plain){padding-top:6px;padding-bottom:6px}
 .note{padding:7px 12px;margin-top:6px}
+
+/* new entry popup */
+#entryTab{padding-bottom:70px}
+.sheet{overflow-y:auto;-webkit-overflow-scrolling:touch}
+#entryPop{padding-top:calc(24px + env(safe-area-inset-top))}
+#entryPop .popCard{margin-bottom:30px}
+.popHead{display:flex;justify-content:space-between;align-items:center}
+html body .popHead button#entryClose{flex:none!important;width:36px!important;height:36px!important;margin:0!important;padding:0!important;border-radius:50%!important;font-size:17px!important;background:var(--bg)!important;color:var(--text)!important;border:1px solid var(--border)!important;box-shadow:none!important}
+/* balance beside reload and settings */
+/* compact wish rows: one line each */
+.wishHead,html .wishRow:not(.plain){grid-template-columns:minmax(0,1fr) minmax(54px,max-content) minmax(62px,max-content) 110px;gap:4px}
+.wishHead{padding:2px 9px 0}
+html .wishRow:not(.plain){margin-top:5px;padding:4px 8px;font-size:13px}
+html[data-theme="book"] .wishRow:not(.plain){font-size:14px}
+html .wishRow .wAct{display:flex;gap:2px;justify-content:flex-end}
+html body .wishRow .wAct button.delbtn{width:26px!important;height:30px!important;min-width:0!important;margin:0!important;padding:0!important;font-size:13px!important;border-radius:8px!important;letter-spacing:0!important}
+/* summary rearrange */
+.sumHead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+html body .sumHead button#orderBtn{width:auto!important;margin:0!important;padding:8px 14px!important;font-size:13px!important;border-radius:16px!important;background:var(--card)!important;color:var(--accent)!important;border:1px solid var(--border)!important;box-shadow:none!important;letter-spacing:0!important}
+#summaryTab.ordering .accTotal{display:none}
+#summaryTab.ordering summary{display:flex;align-items:center;gap:8px}
+
+/* one screen: wishes under the balances */
+#wishMoney{margin-top:8px;font-size:12px;opacity:.7;text-align:right}
+#wishMoney[hidden]{display:none}
+#wishList{padding-bottom:0}
+#entryTab{padding-bottom:80px}
+/* + menu */
+#plusMenu{position:fixed;z-index:41;right:max(18px,calc(50% - 196px));bottom:calc(160px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px}
+#plusMenu[hidden]{display:none}
+html body #plusMenu button.plusItem{width:140px!important;margin:0!important;padding:13px 16px!important;font-size:16px!important;text-align:left!important;border-radius:16px!important;background:var(--card)!important;color:var(--text)!important;border:1px solid var(--border)!important;box-shadow:0 8px 22px rgba(0,0,0,.28)!important;letter-spacing:0!important}
+/* Summary heading beside reload and settings */
+.topBar .sumHead{margin:0 auto 0 0;justify-content:flex-start;gap:8px;min-width:0}
+.topBar .sumHead[hidden]{display:none}
+.topBar .sumHead h3{margin:0;font-size:24px}
+/* drag handle */
+.dragHandle{display:none}
+#summaryTab.ordering .dragHandle{display:inline-block;position:relative;flex:none;width:6px;height:1em;border-left:2px solid var(--accent);border-right:2px solid var(--accent);cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}
+/* bigger touch area than the two thin lines */
+#summaryTab.ordering .dragHandle::before{content:"";position:absolute;inset:-14px -12px}
+#summaryTab.ordering summary{justify-content:flex-start;gap:12px}
+#summaryTab.ordering summary::after{margin-left:auto}
+#summaryTab details.dragging{outline:2px solid var(--accent);opacity:.85}
 </style></head><body>
 <div class="topBar">
 <div id="pendingBadge" onclick="syncPending()">⏳ 0 waiting — tap to sync</div>
+<div class="sumHead" hidden><h3>Summary</h3><button id="orderBtn" onclick="toggleOrder()">⇅ Rearrange</button></div>
 <button id="reloadBtn" title="Reload app" aria-label="Reload app" onclick="reloadApp()">↻</button>
 <button id="gearBtn" title="Settings" aria-label="Settings" onclick="toggleSettings()">⚙︎</button>
 <div id="setMenu" hidden>
@@ -398,6 +441,32 @@ html .wishRow:not(.plain){padding-top:6px;padding-bottom:6px}
 <div id="entryTab">
 <div class="sumBox" id="entryBalances"></div>
 <div id="quickBox"></div>
+<div id="msg"></div>
+<div id="wishMoney" hidden></div>
+<div class="wishHead" id="wishHead"><span>PRODUCT</span><span>SHORT</span><span>VALUE</span><span></span></div>
+<div id="wishList"></div>
+<div id="wishPop" hidden onclick="if(event.target===this)closeWish()">
+  <div class="popCard">
+    <div class="popTitle" id="wishPopTitle">New wish</div>
+    <div class="popRow">
+      <div style="flex:1.6"><label>PRODUCT NAME</label><input id="wishName"></div>
+      <div style="flex:1"><label>VALUE ₹</label><input id="wishValue" type="number" inputmode="decimal"></div>
+    </div>
+    <div id="wishMsg"></div>
+    <div class="popRow">
+      <button class="popCancel" onclick="closeWish()">Cancel</button>
+      <button id="wishSave" onclick="saveWishUI()">Add</button>
+    </div>
+  </div>
+</div>
+<div id="homeNotes"></div>
+<div id="plusMenu" hidden>
+  <button class="plusItem" id="plusAdd" onclick="plusPick('entry')">✏️ Add</button>
+  <button class="plusItem" id="plusWish" onclick="plusPick('wish')">⭐ Wish</button>
+</div>
+<button id="entryPlus" title="Add" aria-label="Add" aria-expanded="false" onclick="togglePlus()">+</button>
+<div id="entryPop" class="sheet" hidden><div class="popCard">
+<div class="popHead"><div class="popTitle" id="entryTitle">New entry</div><button id="entryClose" title="Close" aria-label="Close" onclick="closeEntryPop()">✕</button></div>
 <div id="editBanner">Editing SR <span id="editSr"></span>. Update or cancel below.</div>
 <div class="fieldRow">
   <div>
@@ -456,30 +525,7 @@ html .wishRow:not(.plain){padding-top:6px;padding-bottom:6px}
 <label>NOTES</label><input id="notes">
 <button id="btn" onclick="save()">SUBMIT</button>
 <button id="cancelEdit" style="display:none" onclick="cancelEdit()">Cancel edit</button>
-<div id="msg"></div>
-<div id="homeNotes"></div>
-<div id="canBuyBox"></div>
-</div>
-
-<div id="wishTab" style="display:none">
-<div class="sumItem" id="wishMoney"></div>
-<div class="wishHead" id="wishHead"><span>PRODUCT</span><span>SHORT</span><span>VALUE</span><span></span></div>
-<div id="wishList"></div>
-<button id="wishPlus" title="Add wish" aria-label="Add wish" onclick="openWish()">+</button>
-<div id="wishPop" hidden onclick="if(event.target===this)closeWish()">
-  <div class="popCard">
-    <div class="popTitle" id="wishPopTitle">New wish</div>
-    <div class="popRow">
-      <div style="flex:1.6"><label>PRODUCT NAME</label><input id="wishName"></div>
-      <div style="flex:1"><label>VALUE ₹</label><input id="wishValue" type="number" inputmode="decimal"></div>
-    </div>
-    <div id="wishMsg"></div>
-    <div class="popRow">
-      <button class="popCancel" onclick="closeWish()">Cancel</button>
-      <button id="wishSave" onclick="saveWishUI()">Add</button>
-    </div>
-  </div>
-</div>
+</div></div>
 </div>
 
 <div id="historyTab" style="display:none">
@@ -534,7 +580,6 @@ html .wishRow:not(.plain){padding-top:6px;padding-bottom:6px}
 </div>
 
 <div id="summaryTab" style="display:none">
-<h3>Summary</h3>
 
 <details class="accSection">
 <summary><span class="accTitle">Where Money Went</span><span class="accTotal" id="spendTotal"></span></summary>
@@ -612,7 +657,6 @@ html .wishRow:not(.plain){padding-top:6px;padding-bottom:6px}
 <div class="tabs">
   <select id="navSel" aria-label="Choose screen" onchange="showTab(this.value)" style="margin:0;font-weight:bold;text-align:center;text-align-last:center">
     <option value="entry">Entry</option>
-    <option value="wish">Wishes</option>
     <option value="history">History</option>
     <option value="summary">Summary</option>
   </select>
@@ -675,11 +719,12 @@ function wishCard(w,money,editable){
 }
 function loadWishes(){
   google.script.run.withSuccessHandler(r=>{
-    const money=document.getElementById('wishMoney');
-    money.textContent='Balance: '+rupees(r.money);
-    if(r.held>0){ const k=document.createElement('div'); k.className='heldNote'; k.textContent=rupees(r.held)+' kept for auto-pay (next 30 days)'; money.append(k); }
-    const list=document.getElementById('wishList'), top=document.getElementById('canBuyBox');
-    list.innerHTML=''; top.innerHTML='';
+    // account boxes already show balances; only say what is kept back for auto-pay
+    const held=document.getElementById('wishMoney');
+    held.hidden=!(r.held>0&&r.wishes.length);
+    held.textContent=rupees(r.held)+' kept for auto-pay (30 days)';
+    const list=document.getElementById('wishList');
+    list.innerHTML='';
     document.getElementById('wishHead').style.display=r.wishes.length?'':'none';
     // cheapest first; a starred wish goes to the very top
     r.wishes.sort((a,b)=>(!!b.star-!!a.star)||a.value-b.value);
@@ -688,11 +733,6 @@ function loadWishes(){
     let left=Math.max(0,r.money);
     r.wishes.forEach(w=>{ have.set(w,shared?left:Math.max(0,r.money)); if(shared) left=Math.max(0,Math.round((left-w.value)*100)/100); });
     r.wishes.forEach(w=>list.append(wishCard(w,have.get(w),true)));
-    const can=r.wishes.filter(w=>w.value<=have.get(w));
-    if(can.length){
-      const h=document.createElement('label'); h.textContent='WHAT I CAN BUY'; top.append(h);
-      can.forEach(w=>top.append(wishCard(w,have.get(w),false)));
-    }
   }).getWishData();
 }
 let editingWish=null;
@@ -833,8 +873,9 @@ function save(){
       return;
     }
     google.script.run.withSuccessHandler(m=>{
-      document.getElementById('msg').innerText=m; b.disabled=false;
+      b.disabled=false;
       cancelEdit();
+      document.getElementById('msg').innerText=m;
       loadEntryBalances();
     }).withFailureHandler(err=>{
       alert('Could not save the update — check your connection and try again.');
@@ -843,6 +884,7 @@ function save(){
   }else{
     if(!navigator.onLine){
       queueOffline(data);
+      $id('entryPop').hidden=true;
       document.getElementById('msg').innerText='No internet — saved offline. Will sync automatically when back online.';
       b.disabled=false;
       ['amount','notes'].forEach(i=>document.getElementById(i).value='');
@@ -851,13 +893,14 @@ function save(){
       return;
     }
     google.script.run.withSuccessHandler(m=>{
-      document.getElementById('msg').innerText=m; b.disabled=false;
+      document.getElementById('msg').innerText=m; b.disabled=false; $id('entryPop').hidden=true;
       ['amount','notes'].forEach(i=>document.getElementById(i).value='');
       document.getElementById('account').value=''; document.getElementById('from').value='';
       document.getElementById('for').value=''; document.getElementById('to').value='';
       loadEntryBalances();
     }).withFailureHandler(err=>{
       queueOffline(data);
+      $id('entryPop').hidden=true;
       document.getElementById('msg').innerText='Connection issue — saved offline. Will sync automatically.';
       b.disabled=false;
       ['amount','notes'].forEach(i=>document.getElementById(i).value='');
@@ -910,15 +953,27 @@ function cancelEdit(){
   ['amount','notes'].forEach(i=>document.getElementById(i).value='');
   document.getElementById('type').value='EXPENSE'; toggleType();
   document.getElementById('date').valueAsDate=new Date();
+  document.getElementById('entryPop').hidden=true;
+}
+function openEntryPop(){
+  if(!editingRow) $id('date').value=todayISO();
+  $id('entryTitle').textContent=editingRow?'Edit entry':'New entry';
+  $id('msg').textContent='';
+  $id('entryPop').hidden=false;
+}
+function closeEntryPop(){
+  cancelEdit();
+  ['account','for','from','to'].forEach(i=>$id(i).value='');
+  const h=$id('hdfcNote'); h.innerHTML=''; h.removeAttribute('style');
 }
 
 (function initSwipe(){
-  const order=['entry','wish','history','summary'];
+  const order=['entry','history','summary'];
   let start=null;
   document.addEventListener('touchstart',e=>{
     const t=e.touches[0];
     // ignore two-finger gestures and swipes that begin on a field or the menu
-    start=(e.touches.length===1&&!e.target.closest('input,select,textarea,.tabs,#setMenu,#wishPop,#buyPop,#pinPop,#lockScreen'))?{x:t.clientX,y:t.clientY,at:Date.now()}:null;
+    start=(e.touches.length===1&&!e.target.closest('input,select,textarea,.tabs,#setMenu,#wishPop,#entryPop,#plusMenu,.dragHandle,#buyPop,#pinPop,#lockScreen'))?{x:t.clientX,y:t.clientY,at:Date.now()}:null;
   },{passive:true});
   document.addEventListener('touchcancel',()=>{start=null;},{passive:true});
   document.addEventListener('touchend',e=>{
@@ -933,8 +988,7 @@ function cancelEdit(){
 
 function showTab(name){
   document.getElementById('navSel').value=name;
-  document.getElementById('wishTab').style.display = name==='wish'?'block':'none';
-  if(name==='wish'||name==='entry') loadEntryBalances();
+  if(name==='entry') loadEntryBalances();
   document.getElementById('entryTab').style.display = name==='entry'?'block':'none';
   document.getElementById('historyTab').style.display = name==='history'?'block':'none';
   document.getElementById('summaryTab').style.display = name==='summary'?'block':'none';
@@ -1067,6 +1121,7 @@ function startEdit(r){
     document.getElementById('for').value=r.for;
   }
   showTab('entry');
+  openEntryPop();
 }
 function exportCSV(){
   const rows=currentFilteredRows.slice().reverse();
@@ -1334,9 +1389,9 @@ document.addEventListener('visibilitychange',function(){
   <div class="lockTitle">Enter PIN</div>
   <input id="lockPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="PIN">
   <div class="pinMsg" id="lockMsg"></div>
-  <button class="linkBtn" id="showHint" onclick="showHint()">Show hint</button>
+  <button class="linkBtn" id="forgotPin" onclick="showHint()">Forgot PIN?</button>
   <div id="hintText"></div>
-  <button class="linkBtn" id="forgotPin" onclick="forgotPin()">Forgot PIN?</button>
+  <button class="linkBtn" id="erasePin" onclick="forgotPin()" hidden>Still can't remember? Erase data</button>
 </div>
 <script>
 const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
@@ -1433,7 +1488,7 @@ async function pinHash(pin,salt){
   return Array.from(new Uint8Array(d)).map(x=>x.toString(16).padStart(2,'0')).join('');
 }
 function pinData(){ try{ return JSON.parse(store.get('mw_pin')); }catch(e){ return null; } }
-function lockNow(){ if(!pinData()) return; if(document.activeElement) document.activeElement.blur(); $id('lockPin').value=''; $id('lockMsg').textContent=''; $id('hintText').textContent=''; $id('lockScreen').hidden=false; }
+function lockNow(){ if(!pinData()) return; if(document.activeElement) document.activeElement.blur(); $id('lockPin').value=''; $id('lockMsg').textContent=''; $id('hintText').textContent=''; $id('erasePin').hidden=true; $id('lockScreen').hidden=false; }
 $id('lockPin').addEventListener('input',async e=>{
   const v=e.target.value, p=pinData(); if(v.length<4||!p) return;
   if(await pinHash(v,p.salt)===p.hash){ $id('lockScreen').hidden=true; e.target.blur(); }
@@ -1441,6 +1496,7 @@ $id('lockPin').addEventListener('input',async e=>{
   e.target.value='';
 });
 function showHint(){
+  $id('erasePin').hidden=false;
   const p=pinData();
   $id('hintText').textContent=p&&p.hint?'Hint: '+p.hint:'No hint saved. After you get in, turn the PIN off and set it again with a hint.';
 }
@@ -1480,13 +1536,75 @@ document.addEventListener('visibilitychange',()=>{
   else if(hiddenAt&&Date.now()-hiddenAt>60000) lockNow();
 });
 
+/* Summary sections in the order you choose */
+const sumSections=()=>Array.from(document.querySelectorAll('#summaryTab > details.accSection'));
+function setOrdering(on){
+  $id('summaryTab').classList.toggle('ordering',on);
+  $id('orderBtn').textContent=on?'Done':'⇅ Rearrange';
+  if(on) sumSections().forEach(d=>d.open=false);
+}
+function toggleOrder(){ setOrdering(!$id('summaryTab').classList.contains('ordering')); }
+function dragSection(d,handle){
+  // the other sections move around the one being held, so the finger never loses it
+  const move=e=>{
+    for(;;){
+      const list=sumSections(), i=list.indexOf(d), up=list[i-1], down=list[i+1];
+      const mid=el=>{ const r=el.getBoundingClientRect(); return r.top+r.height/2; };
+      if(up&&e.clientY<mid(up)) d.after(up);
+      else if(down&&e.clientY>mid(down)) d.before(down);
+      else break;
+    }
+    if(e.clientY<90) window.scrollBy(0,-10); else if(e.clientY>innerHeight-110) window.scrollBy(0,10);
+  };
+  const end=()=>{
+    d.classList.remove('dragging');
+    window.removeEventListener('pointermove',move); window.removeEventListener('pointerup',end); window.removeEventListener('pointercancel',end);
+    store.set('mw_sumOrder',JSON.stringify(sumSections().map(x=>x.dataset.key)));
+  };
+  handle.addEventListener('pointerdown',e=>{
+    e.preventDefault(); d.classList.add('dragging');
+    window.addEventListener('pointermove',move); window.addEventListener('pointerup',end); window.addEventListener('pointercancel',end);
+  });
+}
+(function(){
+  const keys=['spend','month','budget','opening','autopay','accounts','cats'];
+  const list=sumSections();
+  list.forEach((d,i)=>{
+    d.dataset.key=keys[i]||'s'+i;
+    const handle=make('span','dragHandle');
+    handle.title='Drag to move'; handle.setAttribute('aria-label','Drag to move');
+    handle.onclick=e=>{ e.preventDefault(); e.stopPropagation(); };
+    d.querySelector('summary').prepend(handle);
+    dragSection(d,handle);
+  });
+  let saved=[]; try{ saved=JSON.parse(store.get('mw_sumOrder'))||[]; }catch(e){}
+  let last=null;
+  saved.forEach(k=>{
+    const d=list.find(x=>x.dataset.key===k); if(!d) return;
+    if(last) last.after(d); else sumSections()[0].before(d);
+    last=d;
+  });
+})();
+
 /* connect to the existing screens */
 const baseBalances=loadEntryBalances; loadEntryBalances=function(){ baseBalances(); loadHome(); };
+const baseTab=showTab; showTab=function(name){
+  baseTab(name); closePlus();
+  document.querySelector('.sumHead').hidden=name!=='summary';
+  if(name!=='summary') setOrdering(false);
+};
+function closePlus(){ $id('plusMenu').hidden=true; $id('entryPlus').setAttribute('aria-expanded','false'); }
+function togglePlus(){ const m=$id('plusMenu'); m.hidden=!m.hidden; $id('entryPlus').setAttribute('aria-expanded',String(!m.hidden)); }
+function plusPick(what){ closePlus(); if(what==='wish') openWish(); else openEntryPop(); }
+document.addEventListener('click',e=>{ if(!e.target.closest('#plusMenu,#entryPlus')) closePlus(); });
 const baseSummary=loadSummary; loadSummary=function(){ baseSummary(); loadSpending(); };
 (function(){
   const menu=$id('setMenu');
   const b=make('button','setItem'); b.title='PIN lock'; b.append(make('span','','PIN lock'),make('span','','')); b.lastChild.id='pinState';
   b.onclick=openPin; menu.append(b);
+  const lock=make('button','setItem'); lock.title='Lock now'; lock.append(make('span','','Lock now'),make('span','','🔒'));
+  lock.onclick=()=>{ if(!pinData()){ openPin(); return; } toggleSettings(); document.querySelectorAll('.sheet').forEach(x=>{ if(x.id!=='entryPop') x.hidden=true; }); lockNow(); };
+  menu.append(lock);
   const last=make('div','setLabel'); last.id='lastBackup'; menu.append(last);
   pinState();
   // the backup button is created once the page is ready
