@@ -1828,61 +1828,6 @@ function confirmSave(){
 /* offline use */
 if('serviceWorker' in navigator && location.protocol!=='file:'){ navigator.serviceWorker.register('sw.js').catch(()=>{}); }
 </script>
-<script>
-(function(){try{
-var DBK='mw_db',ITER=600000;
-function b64(u){var s='',i=0;for(;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));return btoa(s)}
-function unb64(t){var s=atob(t),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
-function ok(){if(!window.crypto||!crypto.subtle){alert('Encryption needs the https app link.');return false}return true}
-function key(pw,salt,it){return crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']).then(function(m){return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:it,hash:'SHA-256'},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])})}
-function enc(text,pw){var salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
- return key(pw,salt,ITER).then(function(k){return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},k,new TextEncoder().encode(text))}).then(function(ct){return{app:'MW-ENC',v:1,kdf:'PBKDF2-SHA256',iter:ITER,salt:b64(salt),iv:b64(iv),data:b64(new Uint8Array(ct))}})}
-function dec(o,pw){return key(pw,unb64(o.salt),o.iter).then(function(k){return crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(o.iv)},k,unb64(o.data))}).then(function(pt){return new TextDecoder().decode(pt)})}
-function ask(title,backupMode,go){
- var o=document.createElement('div');o.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px';
- var c=document.createElement('div');c.style.cssText='background:var(--card,#fff);color:var(--text,#111);border:1px solid var(--border,#ddd);border-radius:14px;padding:16px;width:100%;max-width:340px;font-size:16px';
- var st='width:100%;box-sizing:border-box;padding:10px;font-size:16px;margin-top:8px;border:1px solid var(--border,#ccc);border-radius:8px;background:transparent;color:inherit';
- c.innerHTML='<b>'+title+'</b>'+(backupMode?'<div style="font-size:13px;margin-top:6px;opacity:.8">No password = no way to open the backup. Nobody can recover it for you.</div>':'')+'<input type="password" id="mwP1" autocomplete="off" placeholder="Password" style="'+st+'">'+(backupMode?'<input type="password" id="mwP2" autocomplete="off" placeholder="Type it again" style="'+st+'">':'')+'<div id="mwMsg" style="margin-top:8px;font-size:14px;min-height:18px"></div><div style="display:flex;gap:8px;margin-top:8px"><button id="mwGo" style="flex:1;padding:12px;font-size:16px;border:0;border-radius:8px;background:var(--accent,#1a73e8);color:#fff">OK</button><button id="mwNo" style="flex:1;padding:12px;font-size:16px;border:0;border-radius:8px;background:#999;color:#fff">Cancel</button></div>';
- o.appendChild(c);document.body.appendChild(o);
- var p1=c.querySelector('#mwP1'),p2=c.querySelector('#mwP2'),msg=c.querySelector('#mwMsg'),go1=c.querySelector('#mwGo');
- c.querySelector('#mwNo').onclick=function(){o.remove()};
- go1.onclick=function(){var pw=p1.value;
-  if(backupMode&&pw.length<8){msg.textContent='Use at least 8 characters';return}
-  if(!backupMode&&!pw){msg.textContent='Enter the password';return}
-  if(backupMode&&pw!==p2.value){msg.textContent='Passwords do not match';return}
-  go1.disabled=true;msg.textContent='Working...';
-  go(pw).then(function(){o.remove()}).catch(function(e){msg.textContent=(e&&e.message)||'Failed';go1.disabled=false})};
- setTimeout(function(){p1.focus()},50)}
-function mark(){try{localStorage.setItem('mw_lastBackup',String(Date.now()));var l=document.getElementById('lastBackup');if(l&&typeof backupText==='function')l.textContent=backupText();if(typeof loadHome==='function')loadHome()}catch(e){}}
-function doBackup(){if(!ok())return;var raw=localStorage.getItem(DBK);if(!raw){alert('No data to back up yet.');return}
- ask('Encrypted backup: choose a password',true,function(pw){
-  return enc(raw,pw).then(function(o){return dec(o,pw).then(function(t){if(t!==raw)throw new Error('Check failed. Backup NOT saved.');return o})}).then(function(o){
-   var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(o)],{type:'application/json'}));
-   a.download='money-wishes-ENCRYPTED-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();mark()})})}
-function doRestore(){if(!ok())return;var old=document.getElementById('mwEncFile');if(old)old.remove();
- var i=document.createElement('input');i.type='file';i.id='mwEncFile';i.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';document.body.appendChild(i);
- i.onchange=function(){var f=i.files[0];if(!f)return;var r=new FileReader();
-  r.onerror=function(){alert('Could not read '+f.name)};
-  r.onload=function(){var o;try{o=JSON.parse(String(r.result).replace(/^\uFEFF/,''))}catch(e){o=null}
-   if(!o||o.app!=='MW-ENC'||!o.data){alert('"'+f.name+'" is not an encrypted Money & Wishes backup');return}
-   ask('Enter the backup password',false,function(pw){
-    return dec(o,pw).then(function(t){
-     var d=JSON.parse(t);
-     if(!d||!Array.isArray(d.entries)||!Array.isArray(d.accounts))throw new Error('Backup content is not valid');
-     if(!confirm('Replace ALL current data with this backup?\n'+d.entries.length+' entries, '+(d.wishes||[]).length+' wishes, '+(d.autopays||[]).length+' auto-pays'))return;
-     d.cats=d.cats||[];d.budgets=d.budgets||{};d.opening=d.opening||{};d.autopays=d.autopays||[];d.ids=d.ids||[];
-     localStorage.setItem(DBK,JSON.stringify(d));alert('Backup restored');location.reload()
-    },function(){throw new Error('Wrong password or damaged file')})})};
-  r.readAsText(f)};
- i.click()}
-function add(){var m=document.getElementById('setMenu');if(!m||document.getElementById('mwEncBtn'))return;
- function mk(label,icon,fn,id){var b=document.createElement('button');b.className='setItem';b.title=label;if(id)b.id=id;b.innerHTML='<span>'+label+'</span><span>'+icon+'</span>';b.onclick=function(){m.hidden=true;fn()};return b}
- var e1=mk('Encrypted backup','🔐',doBackup,'mwEncBtn'),e2=mk('Restore encrypted','🔓',doRestore);
- var after=m.querySelector('[title="Restore backup"]');
- if(after){after.insertAdjacentElement('afterend',e1);e1.insertAdjacentElement('afterend',e2)}else{m.appendChild(e1);m.appendChild(e2)}}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',add);else add();
-}catch(e){}})();
-</script>
 <style>
 .setIcons{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:8px 4px}
 .setIcons .setItem{width:46px!important;height:46px!important;padding:0!important;justify-content:center!important;border:1px solid var(--border)!important;border-radius:12px!important;font-size:22px!important;color:var(--accent);background:var(--bg)!important}
