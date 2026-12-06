@@ -217,7 +217,7 @@ tr.histRow:active{background:var(--card)}
 .smallbtn{width:auto;padding:10px 14px;margin:8px 0 0;font-size:14px}
 .budRow{display:flex;justify-content:space-between;align-items:center;background:var(--card);padding:8px 12px;border-radius:8px;margin-top:6px;font-size:13px}
 .budBar{height:6px;background:var(--border);border-radius:4px;margin-top:4px;overflow:hidden}
-.budFill{height:100%;background:#27ae60}
+.budFill{height:100%;background:var(--accent)}
 .budOver .budFill{background:#e74c3c}
 .budOver{color:#e57373;font-weight:bold}
 .addBudget{display:flex;gap:6px;margin-top:10px}
@@ -297,8 +297,8 @@ input::-webkit-date-and-time-value{text-align:left;margin:0;min-height:20px}
 .wishHead{padding:12px 12px 0;font-size:11px;font-weight:600;color:#8e8e93}
 .wishHead span:nth-child(2),.wishHead span:nth-child(3),.wShort,.wValue{text-align:right}
 .wishRow{margin-top:8px;padding:10px 12px;border-radius:14px;border:1px solid var(--border2);font-size:14px;
-  background:linear-gradient(90deg,rgba(52,199,89,.38) var(--fill),transparent var(--fill)),var(--card)}
-.wishRow.full{border-color:#34c759}
+  background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 38%,transparent) var(--fill),transparent var(--fill)),var(--card)}
+.wishRow.full{border-color:var(--accent)}
 .wishRow.plain{grid-template-columns:minmax(0,1fr) 40px 90px}
 .wName{font-weight:700;overflow-wrap:anywhere}
 .wShort,.wValue{white-space:nowrap}
@@ -346,8 +346,8 @@ html[data-theme="book"]::before{content:"";position:fixed;inset:0;z-index:-1;bac
 html[data-theme="book"] :is(#wishPlus,#entryPlus){border-radius:50%!important}
 html[data-theme="book"] #entryBalances .sumItem{border-radius:3px}
 
-html .apRow.apBar{border:1px solid var(--border2);background:linear-gradient(90deg,rgba(52,199,89,.38) var(--fill),transparent var(--fill)),var(--bg)!important;color:var(--text)}
-html .apRow.apBar.full{border-color:#34c759}
+html .apRow.apBar{border:1px solid var(--border2);background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 38%,transparent) var(--fill),transparent var(--fill)),var(--bg)!important;color:var(--text)}
+html .apRow.apBar.full{border-color:var(--accent)}
 html[data-theme="book"] .apRow.apBar{background:linear-gradient(90deg,rgba(94,125,52,.42) var(--fill),transparent var(--fill)),rgba(255,248,228,.6)!important}
 html[data-theme="book"] .apRow.apBar.full{border-color:#4f6b2a}
 
