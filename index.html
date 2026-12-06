@@ -143,7 +143,7 @@ if(window===window.top){var wo=window.open;window.open=function(u){u=String(u||'
  var h=DETAIL.replace('__SRH__',function(){return esc}).replace('__SRJ__',function(){return JSON.stringify(sr).replace(/</g,'\\u003c')})
   .replace('<base target="_top">',function(){return'<base target="_top"><script>window.close=function(){parent.postMessage("mw-close","*")};('+installShim.toString()+')()<\/script>'});
  var f=document.createElement('iframe');f.style.cssText='position:fixed;top:0;left:0;width:100%;height:100%;border:0;z-index:99999;background:#fff';f.srcdoc=h;document.body.appendChild(f);
- window.addEventListener('message',function mm(ev){if(ev.data==='mw-close'){f.remove();window.removeEventListener('message',mm);if(window.showTab)showTab('history')}});
+ window.addEventListener('message',function mm(ev){if(ev.data==='mw-close'){f.remove();window.removeEventListener('message',mm);if(window.showTab)showTab(window.__dfrom||'history')}});
  return null}}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 document.addEventListener('DOMContentLoaded',function(){var bar=document.querySelector('.topBar');if(!bar)return;
@@ -469,11 +469,24 @@ html body label.tick input{width:22px!important;height:22px!important;flex:none!
 html body .incRow button.noteBtn,html body #undoBar button.noteBtn{flex:none!important;width:auto!important;margin:0!important;padding:7px 14px!important;font-size:13px!important;border-radius:16px!important;background:var(--accent)!important;color:#fff!important;border:0!important;box-shadow:none!important}
 #undoBar{position:fixed;z-index:60;left:14px;right:90px;max-width:340px;bottom:calc(98px + env(safe-area-inset-bottom));display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px 8px 14px;border-radius:16px;background:#2c2c2e;color:#fff;font-size:14px;font-weight:600;box-shadow:0 8px 22px rgba(0,0,0,.35)}
 #undoBar[hidden],#faceBtn[hidden]{display:none!important}
+
+html body #plusMenu button.plusItem{width:52px!important;height:52px!important;padding:0!important;font-size:24px!important;text-align:center!important;border-radius:50%!important;line-height:1!important}
+#plusMenu{align-items:flex-end}
+#entryPlus{transition:transform .22s ease}
+#entryPlus[aria-expanded="true"]{transform:rotate(45deg)}
+#entryList table{width:100%}
+html body .homeTabs button{padding:9px 4px!important}
+html body .popHead button#apClose{flex:none!important;width:36px!important;height:36px!important;margin:0!important;padding:0!important;border-radius:50%!important;font-size:17px!important;background:var(--bg)!important;color:var(--text)!important;border:1px solid var(--border)!important}
+#apPop .popCard{margin-bottom:30px}
+#accRow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;padding:6px 4px}
+#accRow .accIco{font-size:18px}
+#accRow button{width:22px!important;height:22px!important;min-width:0!important;margin:0!important;padding:0!important;border-radius:50%!important;border:2px solid transparent!important;box-shadow:0 0 0 1px var(--border)!important}
+#accRow button.on{border-color:var(--card)!important;box-shadow:0 0 0 2px var(--text)!important}
 </style></head><body>
 <div class="topBar">
 <div id="pendingBadge" onclick="syncPending()">⏳ 0 waiting — tap to sync</div>
 <div class="sumHead" id="sumHeadBox" hidden><h3>Summary</h3><button id="orderDone" onclick="setOrdering(false)" title="Done" aria-label="Done" hidden>✓</button><button id="orderBtn" onclick="toggleOrder()">⇅ Rearrange</button></div>
-<div class="sumHead" id="histHead" hidden><h3>History</h3></div>
+<div class="sumHead" id="histHead" hidden><h3>Search</h3></div>
 <button id="reloadBtn" title="Reload app" aria-label="Reload app" onclick="reloadApp()">↻</button>
 <button id="gearBtn" title="Settings" aria-label="Settings" onclick="toggleSettings()">⚙︎</button>
 <div id="setMenu" hidden>
@@ -483,17 +496,20 @@ html body .incRow button.noteBtn,html body #undoBar button.noteBtn{flex:none!imp
     <button data-t="dark" onclick="setTheme('dark')" title="Dark" aria-label="Dark">🌙</button>
     <button data-t="book" onclick="setTheme('book')" title="Old Book" aria-label="Old Book">📖</button>
   </div>
+  <div id="accRow" aria-label="Theme colour"><span class="accIco" title="Theme colour">🎨</span></div>
 </div>
 </div>
 
 <div id="entryTab">
 <div class="sumBox" id="entryBalances"></div>
 <div class="homeTabs" role="tablist">
+  <button id="tabEntry" role="tab" onclick="setHomeTab('entry')">ENTRY</button>
   <button id="tabSip" role="tab" onclick="setHomeTab('sip')">SIP</button>
   <button id="tabWish" role="tab" onclick="setHomeTab('wish')">WISH</button>
 </div>
 <div id="quickBox"></div>
 <div id="msg"></div>
+<div id="entryPane" hidden><div id="entryList"></div></div>
 <div id="sipPane" hidden><div id="sipList"></div></div>
 <div id="wishPane">
 <div id="wishMoney" hidden></div>
@@ -516,12 +532,25 @@ html body .incRow button.noteBtn,html body #undoBar button.noteBtn{flex:none!imp
 </div>
 <div id="homeNotes"></div>
 <div id="plusMenu" hidden>
-  <button class="plusItem" id="plusAdd" onclick="plusPick('entry')">✏️ Add</button>
-  <button class="plusItem" id="plusWish" onclick="plusPick('wish')">⭐ Wish</button>
+  <button class="plusItem" id="plusAp" title="Auto-pay" aria-label="Auto-pay" onclick="plusPick('ap')">🔁</button>
+  <button class="plusItem" id="plusWish" title="Wish" aria-label="Wish" onclick="plusPick('wish')">⭐</button>
+  <button class="plusItem" id="plusAdd" title="Entry" aria-label="Entry" onclick="plusPick('entry')">✏️</button>
 </div>
+<div id="apPop" class="sheet" hidden><div class="popCard">
+<div class="popHead"><div class="popTitle">🔁</div><button id="apClose" title="Close" aria-label="Close" onclick="closeApPop()">✕</button></div>
+<div class="addAp">
+  <select id="apAccount"></select>
+  <input id="apLabel" placeholder="Label (e.g. SIP)">
+  <input id="apDate" type="date" placeholder="Due date">
+  <input id="apAmount" type="number" placeholder="Amount ₹">
+</div>
+<label class="tick"><input type="checkbox" id="apRepeat"> Repeat every month</label>
+<button class="smallbtn" style="width:100%" onclick="addAutopay()">Add Auto-Pay</button>
+<button class="smallbtn" id="apCancel" style="width:100%;background:#999;display:none" onclick="closeApPop()">Cancel Edit</button>
+</div></div>
 <button id="entryPlus" title="Add" aria-label="Add" aria-expanded="false" onclick="togglePlus()">+</button>
 <div id="entryPop" class="sheet" hidden><div class="popCard">
-<div class="popHead"><div class="popTitle" id="entryTitle">New entry</div><button id="entryClose" title="Close" aria-label="Close" onclick="closeEntryPop()">✕</button></div>
+<div class="popHead"><div class="popTitle" id="entryTitle">✏️</div><button id="entryClose" title="Close" aria-label="Close" onclick="closeEntryPop()">✕</button></div>
 <div id="editBanner">Editing SR <span id="editSr"></span>. Update or cancel below.</div>
 <div class="fieldRow">
   <div>
@@ -672,15 +701,7 @@ html body .incRow button.noteBtn,html body #undoBar button.noteBtn{flex:none!imp
 <details class="accSection">
 <summary><span class="accTitle">Auto-Pay Schedule</span><span class="accTotal" id="sumAutopayTotal"></span></summary>
 <div class="accSection-body">
-<div class="addAp">
-  <select id="apAccount"></select>
-  <input id="apLabel" placeholder="Label (e.g. SIP)">
-  <input id="apDate" type="date" placeholder="Due date">
-  <input id="apAmount" type="number" placeholder="Amount ₹">
-</div>
-<label class="tick"><input type="checkbox" id="apRepeat"> Repeat every month</label>
-<button class="smallbtn" style="width:100%" onclick="addAutopay()">Add Auto-Pay</button>
-<button class="smallbtn" id="apCancel" style="width:100%;background:#999;display:none" onclick="cancelAutopayEdit()">Cancel Edit</button>
+<div class="spendNote" style="margin-bottom:8px">Add a new one with + → 🔁</div>
 <div id="apList" style="margin-top:12px"></div>
 </div>
 </details>
@@ -717,7 +738,7 @@ html body .incRow button.noteBtn,html body #undoBar button.noteBtn{flex:none!imp
 <div class="tabs">
   <select id="navSel" aria-label="Choose screen" onchange="showTab(this.value)" style="margin:0;font-weight:bold;text-align:center;text-align-last:center">
     <option value="entry">Main</option>
-    <option value="history">History</option>
+    <option value="history">Search</option>
     <option value="summary">Summary</option>
   </select>
 </div>
@@ -1051,7 +1072,7 @@ function cancelEdit(){
 function openEntryPop(){
   $id('repeatIncome').checked=false; toggleType();
   if(!editingRow) $id('date').value=todayISO();
-  $id('entryTitle').textContent=editingRow?'Edit entry':'New entry';
+  $id('entryTitle').textContent='✏️';
   $id('msg').textContent='';
   $id('entryPop').hidden=false;
 }
@@ -1075,7 +1096,12 @@ function closeEntryPop(){
     const t=e.changedTouches[0], dx=t.clientX-start.x, dy=t.clientY-start.y, ms=Date.now()-start.at;
     start=null;
     if(ms>700||Math.abs(dx)<70||Math.abs(dx)<2*Math.abs(dy)) return;
-    const next=order.indexOf(document.getElementById('navSel').value)+(dx<0?1:-1);
+    const cur=document.getElementById('navSel').value, dir=dx<0?1:-1;
+    if(cur==='entry'){
+      const ti=HOME_TABS.indexOf(homeTab)+dir;
+      if(ti>=0&&ti<HOME_TABS.length){ setHomeTab(HOME_TABS[ti]); return; }
+    }
+    const next=order.indexOf(cur)+dir;
     if(next>=0&&next<order.length) { showTab(order[next]); window.scrollTo(0,0); }
   },{passive:true});
 })();
@@ -1141,6 +1167,21 @@ function loadHistory(){
     google.script.run.withSuccessHandler(done).getEntriesForMonth(document.getElementById('histMonth').value);
   }
 }
+function entryTable(rows){
+  let html='<table><tr><th>SR</th><th>Date</th><th>Amt</th><th>Acc</th><th>For</th><th></th></tr>';
+  rows.forEach(r=>{
+    const cls = r.type==='TRANSFER'?'trf':(r.type==='INCOME'?'inc':'exp');
+    html+='<tr class="histRow '+cls+'" onclick="openEntry(\''+r.sr+'\')"><td>'+r.sr+'</td><td>'+r.date+'</td><td>'+r.amount+'</td><td>'+r.from+'</td><td>'+r.for+'</td>'
+        +'<td style="white-space:nowrap"><button class="editbtn" title="Edit" onclick=\'event.stopPropagation();startEdit('+JSON.stringify(r)+')\'>✏️</button>'
+        +'<button class="delbtn" title="Delete" onclick="event.stopPropagation();delRow('+r.row+',this)">🗑️</button></td></tr>';
+  });
+  return html+'</table>';
+}
+function loadEntryList(){
+  google.script.run.withSuccessHandler(rows=>{
+    $id('entryList').innerHTML=rows.length?entryTable(rows):'<div class="spendNote">No entries this month. Tap + to add one.</div>';
+  }).getEntriesForMonth(todayISO().slice(0,7));
+}
 function renderHistory(){
   const mode=document.getElementById('viewMode').value;
   const typeF=document.getElementById('typeFilter').value;
@@ -1176,14 +1217,7 @@ function renderHistory(){
     '<div class="sumItem"><div class="lbl">Transfer</div><div class="val" style="color:#2980b9">₹'+totalTrf.toFixed(0)+'</div></div>';
 
   if(!rows.length){document.getElementById('histBox').innerHTML='<p>No entries match.</p>';return;}
-  let html='<table><tr><th>SR</th><th>Date</th><th>Amt</th><th>Acc</th><th>For</th><th></th></tr>';
-  rows.forEach(r=>{
-    const cls = r.type==='TRANSFER'?'trf':(r.type==='INCOME'?'inc':'exp');
-    html+='<tr class="histRow '+cls+'" onclick="openEntry(\''+r.sr+'\')"><td>'+r.sr+'</td><td>'+r.date+'</td><td>'+r.amount+'</td><td>'+r.from+'</td><td>'+r.for+'</td>'
-        +'<td style="white-space:nowrap"><button class="editbtn" title="Edit" onclick=\'event.stopPropagation();startEdit('+JSON.stringify(r)+')\'>✏️</button>'
-        +'<button class="delbtn" title="Delete" onclick="event.stopPropagation();delRow('+r.row+',this)">🗑️</button></td></tr>';
-  });
-  html+='</table>';
+  const html=entryTable(rows);
   document.getElementById('histBox').innerHTML=html;
 }
 function delRow(rowNum, btn){
@@ -1362,6 +1396,9 @@ function startEditAutopay(r){
   if(btn) btn.innerText='Update Auto-Pay';
 }
 let editingAutopay=null;
+const _sea=startEditAutopay; startEditAutopay=function(r){ _sea(r); $id('apPop').hidden=false; };
+function openApPop(){ cancelAutopayEdit(); if(!$id('apDate').value) $id('apDate').value=todayISO(); $id('apPop').hidden=false; }
+function closeApPop(){ $id('apPop').hidden=true; cancelAutopayEdit(); }
 function cancelAutopayEdit(){
   editingAutopayRow=null;
   editingAutopay=null;
@@ -1385,7 +1422,7 @@ function addAutopay(){
   const startMonth=dateVal.slice(0,7);
   if(editingAutopayRow){
     google.script.run.withSuccessHandler(()=>{
-      cancelAutopayEdit();
+      closeApPop();
       loadAutopays();
       loadAutopaySummary();
     }).updateAutopay(editingAutopayRow, acc, label, day, Number(amount), startMonth, repeat);
@@ -1395,6 +1432,7 @@ function addAutopay(){
       document.getElementById('apDate').value='';
       document.getElementById('apAmount').value='';
       document.getElementById('apRepeat').checked=false;
+      closeApPop();
       loadAutopays();
       loadAutopaySummary();
     }).saveAutopay(acc,label,day,Number(amount),startMonth);
@@ -1685,7 +1723,7 @@ function dragSection(d,handle){
 })();
 
 /* connect to the existing screens */
-const baseBalances=loadEntryBalances; loadEntryBalances=function(){ baseBalances(); loadHome(); if(homeTab==='sip') loadSip(); };
+const baseBalances=loadEntryBalances; loadEntryBalances=function(){ baseBalances(); loadHome(); if(homeTab==='sip') loadSip(); if(homeTab==='entry') loadEntryList(); };
 const baseTab=showTab; showTab=function(name){
   baseTab(name); closePlus();
   $id('sumHeadBox').hidden=name!=='summary';
@@ -1693,7 +1731,7 @@ const baseTab=showTab; showTab=function(name){
 };
 function closePlus(){ $id('plusMenu').hidden=true; $id('entryPlus').setAttribute('aria-expanded','false'); }
 function togglePlus(){ const m=$id('plusMenu'); m.hidden=!m.hidden; $id('entryPlus').setAttribute('aria-expanded',String(!m.hidden)); }
-function plusPick(what){ closePlus(); if(what==='wish'){ setHomeTab('wish'); openWish(); } else openEntryPop(); }
+function plusPick(what){ closePlus(); if(what==='wish'){ setHomeTab('wish'); openWish(); } else if(what==='ap') openApPop(); else openEntryPop(); }
 document.addEventListener('click',e=>{ if(!e.target.closest('#plusMenu,#entryPlus')) closePlus(); });
 const baseSummary=loadSummary; loadSummary=function(){ baseSummary(); loadSpending(); loadIncome(); };
 function loadIncome(){
@@ -1711,12 +1749,14 @@ function loadIncome(){
 }
 
 /* main screen: SIP list or wish list */
-let homeTab=store.get('mw_homeTab')==='sip'?'sip':'wish';
+const HOME_TABS=['entry','sip','wish'];
+let homeTab=HOME_TABS.includes(store.get('mw_homeTab'))?store.get('mw_homeTab'):'entry';
 function setHomeTab(t){
   homeTab=t; store.set('mw_homeTab',t);
-  $id('sipPane').hidden=t!=='sip'; $id('wishPane').hidden=t!=='wish';
-  [['tabSip','sip'],['tabWish','wish']].forEach(([id,k])=>{ $id(id).classList.toggle('on',k===t); $id(id).setAttribute('aria-selected',String(k===t)); });
+  $id('entryPane').hidden=t!=='entry'; $id('sipPane').hidden=t!=='sip'; $id('wishPane').hidden=t!=='wish';
+  [['tabEntry','entry'],['tabSip','sip'],['tabWish','wish']].forEach(([id,k])=>{ $id(id).classList.toggle('on',k===t); $id(id).setAttribute('aria-selected',String(k===t)); });
   if(t==='sip') loadSip();
+  if(t==='entry') loadEntryList();
 }
 function loadSip(){
   google.script.run.withSuccessHandler(rows=>{
@@ -1727,12 +1767,7 @@ function loadSip(){
   }).processAutopays();
 }
 // the auto-pay form lives in Summary, so editing opens it there
-function editSip(r){
-  showTab('summary'); window.scrollTo(0,0);
-  setTimeout(()=>{
-    const d=document.querySelector('details[data-key=autopay]'); d.open=true; startEditAutopay(r); d.scrollIntoView();
-  },200);
-}
+function editSip(r){ startEditAutopay(r); }
 
 /* undo a delete */
 let undoShown=0, undoTimer=null;
@@ -1880,4 +1915,21 @@ html body #catMgmtList .rowTools button{width:34px!important;height:32px!importa
 html body .sumHead button#orderDone{width:36px!important;height:36px!important;margin:0!important;padding:0!important;border-radius:50%!important;background:var(--accent)!important;color:#fff!important;border:0!important;box-shadow:none!important;font-size:18px!important}
 #orderDone[hidden]{display:none!important}
 </style>
+<script>
+(function(){try{
+var $=function(i){return document.getElementById(i)};
+var _oe=openEntry;openEntry=function(sr){window.__dfrom=$('navSel').value;return _oe(sr)};
+var C=[['#1a73e8',0],['#1f9d55',1],['#8e44ad',1],['#e84393',1],['#f08c00',1],['#d63031',1],['#0fa3a3',1]];
+function apply(c){var r=document.documentElement.style;
+ if(!c){['--accent','--accent-bg','--accent-border'].forEach(function(k){r.removeProperty(k)})}
+ else{r.setProperty('--accent',c);r.setProperty('--accent-bg','color-mix(in srgb,'+c+' 16%,var(--card))');r.setProperty('--accent-border','color-mix(in srgb,'+c+' 38%,var(--card))')}
+ Array.prototype.forEach.call(document.querySelectorAll('#accRow button'),function(b){b.classList.toggle('on',(b.dataset.c||'')===(c||''))})}
+var row=$('accRow');
+if(row){C.forEach(function(x,i){var b=document.createElement('button');b.dataset.c=i?x[0]:'';b.style.background=x[0];
+ b.title=i?'Colour':'Default colour';b.setAttribute('aria-label',b.title);
+ b.onclick=function(){var c=b.dataset.c;try{if(c)localStorage.setItem('mw_accent',c);else localStorage.removeItem('mw_accent')}catch(e){}apply(c)};row.appendChild(b)})}
+var saved='';try{saved=localStorage.getItem('mw_accent')||''}catch(e){}
+apply(/^#[0-9a-f]{6}$/i.test(saved)?saved:'');
+}catch(e){}})();
+</script>
 </body></html>
