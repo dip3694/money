@@ -1171,8 +1171,9 @@ function entryTable(rows){
   let html='<table><tr><th>SR</th><th>Date</th><th>Amt</th><th>Acc</th><th>For</th><th></th></tr>';
   rows.forEach(r=>{
     const cls = r.type==='TRANSFER'?'trf':(r.type==='INCOME'?'inc':'exp');
-    html+='<tr class="histRow '+cls+'" onclick="openEntry(\''+r.sr+'\')"><td>'+r.sr+'</td><td>'+r.date+'</td><td>'+r.amount+'</td><td>'+r.from+'</td><td>'+r.for+'</td>'
-        +'<td style="white-space:nowrap"><button class="editbtn" title="Edit" onclick=\'event.stopPropagation();startEdit('+JSON.stringify(r)+')\'>✏️</button>'
+    const js=JSON.stringify(r).replace(/'/g,'\\u0027');
+    html+='<tr class="histRow '+cls+'" onclick=\'startEdit('+js+')\'><td>'+r.sr+'</td><td>'+r.date+'</td><td>'+r.amount+'</td><td>'+r.from+'</td><td>'+r.for+'</td>'
+        +'<td style="white-space:nowrap"><button class="editbtn" title="Edit" onclick=\'event.stopPropagation();startEdit('+js+')\'>✏️</button>'
         +'<button class="delbtn" title="Delete" onclick="event.stopPropagation();delRow('+r.row+',this)">🗑️</button></td></tr>';
   });
   return html+'</table>';
