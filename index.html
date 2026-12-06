@@ -1,7 +1,10 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"><base target="_top"><link rel="apple-touch-icon" href="apple-touch-icon.png?v=4"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&display=swap"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Money &amp; Wishes"><title>Money &amp; Wishes</title><script>
 function installShim(){
-var HD='HDFC',LIM=8000,K='mw_db';
+var K='mw_db';
+function HDn(){return db.limitAcct||'HDFC'}
+function LIMv(){return Number(db.limit)||8000}
+function goalOf(n){var t=0;db.entries.forEach(function(r){if(r.type==='SAVING'&&r.for==='SAVING: '+n)t+=r.amount});return t}
 function load(){var d=null;try{d=JSON.parse(localStorage.getItem(K))}catch(e){}return d||{entries:[],accounts:['HDFC','CASH'],cats:['FOOD','BILLS','TRAVEL','OTHER'],budgets:{},opening:{},autopays:[],ids:[]}}
 var db=load();
 function sv(){localStorage.setItem(K,JSON.stringify(db))}
@@ -12,16 +15,16 @@ function R(r,i){return{row:i+2,sr:i+1,date:fmt(r.date),amount:r.amount,from:r.fr
 function mk(d){var a,f,t=null;
  if(d.type==='INCOME'){a=d.account;f='SOURCE: '+d.for;t=d.account}
  else if(d.type==='TRANSFER'){a=d.from;f='TO: '+d.to;t=d.to}
- else if(d.type==='SAVING'){a=d.account;f='SAVING'}
+ else if(d.type==='SAVING'){a=d.account;f=d.goal?'SAVING: '+d.goal:'SAVING'}
  else{a=d.account;f=d.for}
  return{e:{date:d.date,amount:Number(d.amount),from:a,for:f,notes:d.notes||'',type:d.type},t:t}}
 function dep(m,acc){var s=0;db.entries.forEach(function(r){if(ym(r.date)!==m)return;var f=String(r.for);
  if(r.type==='INCOME'&&r.from===acc)s+=r.amount;
  if(r.type==='TRANSFER'&&f.indexOf('TO: ')===0&&f.slice(4)===acc)s+=r.amount});return s}
-function warn(t,date){if(t!==HD)return'';var s=dep(ym(date),HD);
- if(s>LIM)return' ⚠ HDFC deposits (income+transfer) this month ₹'+s+' exceeds limit ₹'+LIM;
- if(s>=LIM*0.8)return' ⚠ Approaching HDFC limit ₹'+s+' / ₹'+LIM;return''}
-function hs(m){var t=dep(m,HD);return{total:t,limit:LIM,remaining:Math.max(0,LIM-t)}}
+function warn(t,date){if(t!==HDn())return'';var s=dep(ym(date),HDn());
+ if(s>LIMv())return' ⚠ HDFC deposits (income+transfer) this month ₹'+s+' exceeds limit ₹'+LIMv();
+ if(s>=LIMv()*0.8)return' ⚠ Approaching HDFC limit ₹'+s+' / ₹'+LIMv();return''}
+function hs(m){var t=dep(m,HDn());return{total:t,limit:LIMv(),remaining:Math.max(0,LIMv()-t)}}
 function bal(){var b={};db.accounts.forEach(function(a){b[a]=db.opening[a]||0});
  db.entries.forEach(function(r){var f=String(r.for);
   if(r.type==='EXPENSE'||r.type==='SAVING'){if(b[r.from]!==undefined)b[r.from]-=r.amount}
@@ -62,12 +65,14 @@ getLists:function(){return{fromList:db.accounts.slice(),forList:db.cats.slice()}
 addAccount:function(n){return addTo(db.accounts,n)},removeAccount:function(n){return rem(db.accounts,n)},
 addCategory:function(n){return addTo(db.cats,n)},removeCategory:function(n){return rem(db.cats,n)},
 getHDFCStatus:hs,
+getLimit:function(){return{account:HDn(),limit:LIMv()}},
+setLimit:function(a,l){l=Number(l);if(!(l>0))return'Enter a limit above 0';if(db.accounts.indexOf(a)<0)return'Choose an account';db.limitAcct=a;db.limit=l;return'Saved'},
 saveEntry:function(d){if(d&&d.id&&db.ids.indexOf(String(d.id))>=0)return'Already saved';var x=mk(d);db.entries.push(x.e);
  if(d.repeat&&x.e.type==='INCOME'&&d.account&&d.for){var day=+x.e.date.slice(8),m=nextMonth(ym(x.e.date)),t=today();
   while(isoIn(m,day)<=t)m=nextMonth(m);
   db.recurring=db.recurring||[];db.recurring.push({account:d.account,source:d.for,amount:x.e.amount,day:day,next:m})}
  if(d.id){db.ids.push(String(d.id));db.ids=db.ids.slice(-200)}return'Saved. SR NO '+db.entries.length+warn(x.t,x.e.date)},
-updateEntryRow:function(n,d){var x=mk(d);db.entries[n-2]=x.e;return'Updated SR at row '+n+warn(x.t,x.e.date)},
+updateEntryRow:function(n,d){var x=mk(d);var old=db.entries[n-2];if(d.type==='SAVING'&&d.goal===undefined&&old&&old.type==='SAVING')x.e.for=old.for;db.entries[n-2]=x.e;return'Updated SR at row '+n+warn(x.t,x.e.date)},
 deleteEntryRow:function(n){var x=db.entries.splice(n-2,1)[0];if(x)db.trash={t:Date.now(),kind:'entry',item:x,at:n-2};return'Deleted'},
 getEntriesForMonth:function(m){return inP(m,7)},getEntriesForYear:function(y){return inP(y,4)},
 getEntryBySr:function(sr){var i=Number(String(sr).trim())-1;return db.entries[i]?R(db.entries[i],i):null},
@@ -77,12 +82,12 @@ saveOpeningBalance:function(a,v){db.opening[a]=Number(v)||0;return'Saved opening
 getBalancesOnly:bal,
 getWishData:function(){var b=bal(),end=horizon(),due={},total=0,held=0;
  dueList().forEach(function(x){if(x.iso<=end)due[x.a.account]=(due[x.a.account]||0)+Number(x.a.amount||0)});
- Object.keys(b).forEach(function(k){if(k===HD)return;total+=b[k];held+=Math.min(Math.max(b[k],0),due[k]||0)});
- return{money:Math.round((total-held)*100)/100,held:Math.round(held*100)/100,wishes:db.wishes||[]}},
+ Object.keys(b).forEach(function(k){if(k===HDn())return;total+=b[k];held+=Math.min(Math.max(b[k],0),due[k]||0)});
+ return{money:Math.round((total-held)*100)/100,held:Math.round(held*100)/100,wishes:(db.wishes||[]).map(function(w){return Object.assign({},w,{goal:goalOf(w.name)})})}},
 starWish:function(n){(db.wishes||[]).forEach(function(w){w.star=w.name===n?!w.star:false});return'ok'},
 buyWish:function(n,acc,cat){var w=(db.wishes||[]).filter(function(x){return x.name===n})[0];
  if(!w)return'Wish not found';if(db.accounts.indexOf(acc)<0)return'Choose an account';if(!cat)return'Choose a category';
- db.entries.push({date:today(),amount:Number(w.value),from:acc,for:cat,notes:'Bought: '+w.name,type:'EXPENSE'});
+ var need=Number(w.value);db.entries.forEach(function(r){if(r.type==='SAVING'&&r.for==='SAVING: '+w.name&&need>0&&r.amount<=need){r.type='EXPENSE';r.for=cat;r.notes='Bought: '+w.name+' (from savings)';need-=r.amount}});if(need>0)db.entries.push({date:today(),amount:need,from:acc,for:cat,notes:'Bought: '+w.name,type:'EXPENSE'});
  db.wishes=db.wishes.filter(function(x){return x!==w});return'Bought'},
 getHome:function(){var left=bal(),stop={},alerts=[],end=horizon();
  dueList().forEach(function(x){var k=x.a.account,need=Number(x.a.amount)||0,have=Math.max(0,Math.round((left[k]||0)*100)/100);
@@ -103,7 +108,7 @@ saveWish:function(n,v){n=String(n).trim();v=Number(v);if(!n)return'Enter product
 editWish:function(old,n,v){n=String(n).trim();v=Number(v);if(!n)return'Enter product name';if(!(v>0))return'Enter a value above 0';
  var l=db.wishes||[],w=l.filter(function(x){return x.name===old})[0];if(!w)return'Wish not found';
  if(l.some(function(x){return x!==w&&x.name.toUpperCase()===n.toUpperCase()}))return'That name already exists';
- w.name=n;w.value=v;if(w.saved>v)w.saved=v;return'Wish updated'},
+ db.entries.forEach(function(r){if(r.type==='SAVING'&&r.for==='SAVING: '+old)r.for='SAVING: '+n});w.name=n;w.value=v;if(w.saved>v)w.saved=v;return'Wish updated'},
 deleteWish:function(n){var x=(db.wishes||[]).filter(function(x){return x.name===n})[0];if(x)db.trash={t:Date.now(),kind:'wish',item:x};
  db.wishes=(db.wishes||[]).filter(function(x){return x.name!==n});return'Removed'},
 getSummary:function(m){var c={},e=0,i=0,t=0,sv=0,sa=0;db.entries.forEach(function(r){if(r.type==='SAVING'){sa+=r.amount;if(ym(r.date)===m)sv+=r.amount}if(ym(r.date)!==m)return;
@@ -602,6 +607,10 @@ html body .popHead button#apClose{flex:none!important;width:36px!important;heigh
     <label id="forLabel">FOR</label>
     <select id="for"></select>
   </div>
+  <div id="goalBox" style="display:none">
+    <label>GOAL</label>
+    <select id="goalSel"><option value="">No goal</option></select>
+  </div>
 </div>
 
 <div class="fieldRow" id="transferRow" style="display:none">
@@ -745,6 +754,14 @@ html body .popHead button#apClose{flex:none!important;width:36px!important;heigh
 <div class="accSection-body" id="incomeList"></div>
 </details>
 
+<details class="accSection">
+<summary><span class="accTitle">Deposit Limit</span><span class="accTotal" id="limTotal"></span></summary>
+<div class="accSection-body">
+<div class="spendNote">Most money you can put into one account each month (income + transfers). A warning shows as you near it.</div>
+<div style="display:flex;gap:6px;margin-top:8px"><select id="limAcc" style="margin-top:0"></select><input id="limAmt" type="number" inputmode="decimal" placeholder="Limit ₹" style="margin-top:0"><button class="smallbtn" style="margin-top:0" onclick="saveLimit()">Save</button></div>
+</div>
+</details>
+
 </div>
 
 <div class="tabs">
@@ -761,6 +778,7 @@ html body .popHead button#apClose{flex:none!important;width:36px!important;heigh
 </div>
 
 <script>
+var HDN='HDFC';
 let editingRow=null;
 let currentRows=[];
 let APP_URL='';
@@ -804,7 +822,7 @@ function wishCard(w,money){
   d.tabIndex=0;
   const cell=(cls,text)=>{const c=document.createElement('span'); c.className=cls; c.textContent=text; d.append(c); return c;};
   const name=cell('wName',(w.star?'★ ':'')+w.name);
-  if(w.saved>0){ const k=document.createElement('small'); k.textContent='set aside '+rupees(w.saved); name.append(k); }
+  { const parts=[]; if(w.goal>0) parts.push('saved '+rupees(Math.min(w.goal,w.value))); if(w.saved>0) parts.push('set aside '+rupees(w.saved)); if(parts.length){ const k=document.createElement('small'); k.textContent=parts.join(' · '); name.append(k); } }
   cell('wShort',ok?'✓':rupees(short));
   cell('wValue',rupees(w.value));
   const act=cell('wAct','');
@@ -832,7 +850,7 @@ function loadWishes(){
     // set-aside money belongs to its own wish; only the rest is free
     const own=new Map(), have=new Map();
     let free=money, aside=0;
-    r.wishes.forEach(w=>{ const x=Math.min(Number(w.saved)||0,w.value,free); own.set(w,x); free-=x; aside+=x; });
+    r.wishes.forEach(w=>{ const g=Math.min(Number(w.goal)||0,w.value), x=Math.min(Number(w.saved)||0,w.value-g,free); own.set(w,g+x); free-=x; aside+=x; });
     // with a star, free money is shared in list order; without one, each wish is checked on its own
     const shared=r.wishes.some(w=>w.star);
     let left=free;
@@ -979,6 +997,15 @@ function applyQuickAmt(){
   if(sel.value) document.getElementById('amount').value=sel.value;
   sel.value='';
 }
+function fillGoal(cb){
+  const sel=document.getElementById('goalSel'), prev=sel.value;
+  google.script.run.withSuccessHandler(r=>{
+    sel.innerHTML=''; sel.append(new Option('No goal',''));
+    r.wishes.forEach(w=>sel.append(new Option(w.name,w.name)));
+    sel.value=prev; if(sel.value!==prev) sel.value='';
+    if(cb) cb();
+  }).getWishData();
+}
 function toggleType(){
   const type=document.getElementById('type').value;
   const isTransfer = type==='TRANSFER';
@@ -988,6 +1015,8 @@ function toggleType(){
   document.getElementById('accountLabel').innerText = isIncome?'TO':'FROM';
   document.getElementById('forLabel').innerText = isIncome?'SOURCE':'FOR';
   document.getElementById('for').parentNode.style.display = type==='SAVING'?'none':'';
+  document.getElementById('goalBox').style.display = type==='SAVING'?'':'none';
+  if(type==='SAVING') fillGoal();
   document.getElementById('repeatRow').hidden = !isIncome || !!editingRow;
   if(!isIncome) document.getElementById('repeatIncome').checked=false;
 }
@@ -997,6 +1026,7 @@ function save(){
   if(g('type')==='SAVING'&&!g('account')){alert('Choose the account to save from');return;}
   const b=document.getElementById('btn'); b.disabled=true;
   const data={date:g('date'),amount:g('amount'),type:g('type'),account:g('account'),from:g('from'),to:g('to'),for:g('for'),notes:g('notes')};
+  data.goal=data.type==='SAVING'?g('goalSel'):undefined;
   data.repeat=!editingRow&&data.type==='INCOME'&&document.getElementById('repeatIncome').checked;
   if(data.repeat&&(!data.account||!data.for)){alert('Choose TO and SOURCE for a repeating income');b.disabled=false;return;}
   if(editingRow){
@@ -1097,7 +1127,7 @@ function openEntryPop(){
 }
 function closeEntryPop(){
   cancelEdit();
-  ['account','for','from','to'].forEach(i=>$id(i).value='');
+  ['account','for','from','to','goalSel'].forEach(i=>$id(i).value='');
   const h=$id('hdfcNote'); h.innerHTML=''; h.removeAttribute('style');
 }
 
@@ -1268,6 +1298,7 @@ function startEdit(r){
     document.getElementById('for').value=r.for.startsWith('SOURCE: ')?r.for.slice(8):'';
   }else if(r.type==='SAVING'){
     document.getElementById('account').value=r.from;
+    fillGoal(()=>{ document.getElementById('goalSel').value=String(r.for).startsWith('SAVING: ')?String(r.for).slice(8):''; });
   }else{
     document.getElementById('account').value=r.from;
     document.getElementById('for').value=r.for;
@@ -1477,7 +1508,7 @@ function getDestAccount(){
 function checkHDFCLive(){
   const dest=getDestAccount();
   const noteEl=document.getElementById('hdfcNote');
-  if(dest!=='HDFC'){ noteEl.style.display='none'; return; }
+  if(dest!==HDN){ noteEl.style.display='none'; return; }
   const dateVal=document.getElementById('date').value;
   if(!dateVal){ noteEl.style.display='none'; return; }
   const month=dateVal.slice(0,7);
@@ -1485,7 +1516,7 @@ function checkHDFCLive(){
     noteEl.style.display='block';
     const cls = s.remaining<=0?'checkBad':(s.remaining<=s.limit*0.2?'checkWarn':'checkOk');
     noteEl.className='checkCard '+cls;
-    noteEl.innerText='HDFC deposited so far this month: ₹'+s.total.toFixed(0)+' / ₹'+s.limit+'. Remaining room: ₹'+s.remaining.toFixed(0);
+    noteEl.innerText=HDN+' deposited so far this month: ₹'+s.total.toFixed(0)+' / ₹'+s.limit+'. Remaining room: ₹'+s.remaining.toFixed(0);
   }).getHDFCStatus(month);
 }
 function delAutopay(rowNum){
@@ -1513,7 +1544,7 @@ function loadAutopaySummary(){
     const hdfcOver = h.total>h.limit;
     const hdfcNear = !hdfcOver && h.remaining<=h.limit*0.2;
     const pct=Math.min(100, (h.total/h.limit)*100);
-    html+='<div class="budRow'+(hdfcOver?' budOver':'')+'"><span>HDFC deposits (income+transfer)</span><span>₹'+h.total.toFixed(0)+' / ₹'+h.limit
+    html+='<div class="budRow'+(hdfcOver?' budOver':'')+'"><span>'+HDN+' deposits (income+transfer)</span><span>₹'+h.total.toFixed(0)+' / ₹'+h.limit
         +(hdfcOver?' ⚠ Over limit':(hdfcNear?' ⚠ Remaining ₹'+h.remaining.toFixed(0):' · Remaining ₹'+h.remaining.toFixed(0)))+'</span></div>'
         +'<div class="budBar'+(hdfcOver?' budOver':'')+'"><div class="budFill" style="width:'+pct+'%;'+(hdfcNear&&!hdfcOver?'background:#e6a700':'')+'"></div></div>';
     document.getElementById('checkBox').innerHTML=html;
@@ -1583,7 +1614,7 @@ function loadHome(){
       notes.append(n);
     });
     const age=backupAge();
-    if(h.hasData&&(age===null||age>=7)){
+    if(h.hasData&&(age===null||age>=3)){
       const n=make('div','note withBtn'), b=make('button','noteBtn','Backup');
       b.onclick=()=>{ const m=document.querySelector('[title="Download backup"]'); if(m) m.click(); };
       n.append(make('span','',backupText()),b);
@@ -1614,7 +1645,7 @@ function openBuy(w){
   google.script.run.withSuccessHandler(l=>{
     google.script.run.withSuccessHandler(b=>{
       const fillSel=(id,arr,sel)=>{ const s=$id(id); s.innerHTML=''; arr.forEach(v=>s.append(new Option(v,v))); if(sel!==undefined)s.value=sel; };
-      const best=l.fromList.find(a=>a!=='HDFC'&&(b[a]||0)>=w.value)||l.fromList.find(a=>a!=='HDFC')||l.fromList[0];
+      const best=l.fromList.find(a=>a!==HDN&&(b[a]||0)>=w.value)||l.fromList.find(a=>a!==HDN)||l.fromList[0];
       fillSel('buyAcc',l.fromList,best);
       fillSel('buyCat',l.forList,l.forList.includes('OTHER')?'OTHER':l.forList[0]);
       $id('buyTitle').textContent='Bought '+w.name+' for '+rupees(w.value);
@@ -1827,10 +1858,7 @@ function doBackup(){
   delete d.trash;
   const text=JSON.stringify(d), name='money-wishes-backup-'+todayISO()+'.json';
   const download=()=>{ const a=make('a'); a.href=URL.createObjectURL(new Blob([text],{type:'application/json'})); a.download=name; document.body.append(a); a.click(); a.remove(); backedUp(); };
-  let file=null; try{ file=new File([text],name,{type:'application/json'}); }catch(e){}
-  if(file&&navigator.canShare&&navigator.canShare({files:[file]}))
-    navigator.share({files:[file]}).then(backedUp).catch(e=>{ if(e.name!=='AbortError') download(); });
-  else download();
+  download();
 }
 
 /* Face ID: the phone checks the face; the PIN always still works */
@@ -1967,5 +1995,26 @@ apply(/^#[0-9a-f]{6}$/i.test(saved)?saved:'');
 <script>
 (function(){var _s=showTab;showTab=function(n){_s(n);document.querySelectorAll('.navBtns button').forEach(function(b){b.classList.toggle('on',b.dataset.n===n)})};
 showTab(document.getElementById('navSel').value||'entry')})();
+</script>
+<script>
+function loadLimit(){
+  google.script.run.withSuccessHandler(r=>{
+    HDN=r.account;
+    google.script.run.withSuccessHandler(l=>{
+      const sel=document.getElementById('limAcc'); sel.innerHTML='';
+      l.fromList.forEach(a=>sel.append(new Option(a,a))); sel.value=r.account;
+      document.getElementById('limAmt').value=r.limit;
+      document.getElementById('limTotal').textContent=r.account+' ₹'+r.limit;
+      checkHDFCLive();
+    }).getLists();
+  }).getLimit();
+}
+function saveLimit(){
+  google.script.run.withSuccessHandler(m=>{
+    if(m!=='Saved'){ alert(m); return; }
+    loadLimit(); loadSummary();
+  }).setLimit(document.getElementById('limAcc').value,document.getElementById('limAmt').value);
+}
+(function(){ const b=loadSummary; loadSummary=function(){ b(); loadLimit(); }; loadLimit(); })();
 </script>
 </body></html>
