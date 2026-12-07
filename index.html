@@ -862,7 +862,6 @@ function loadWishes(){
     const fill=w=>Math.min(1,have.get(w)/w.value);
     if(!shared) r.wishes.sort((a,b)=>fill(b)-fill(a)||a.value-b.value);
     const notes=[];
-    if(r.held>0) notes.push(rupees(r.held)+' kept for SIP (30 days)');
     if(aside>0) notes.push(rupees(aside)+' set aside');
     const held=document.getElementById('wishMoney');
     held.hidden=!(notes.length&&(r.wishes.length||r.saving>0));
