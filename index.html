@@ -4,6 +4,7 @@ function installShim(){
 var K='mw_db';
 function HDn(){return db.limitAcct||'HDFC'}
 function LIMv(){return Number(db.limit)||8000}
+function looseSaving(){var names=(db.wishes||[]).map(function(w){return'SAVING: '+w.name}),t=0;db.entries.forEach(function(r){if(r.type==='SAVING'&&names.indexOf(r.for)<0)t+=r.amount});return Math.round(t*100)/100}
 function goalOf(n){var t=0;db.entries.forEach(function(r){if(r.type==='SAVING'&&r.for==='SAVING: '+n)t+=r.amount});return t}
 function load(){var d=null;try{d=JSON.parse(localStorage.getItem(K))}catch(e){}return d||{entries:[],accounts:['HDFC','CASH'],cats:['FOOD','BILLS','TRAVEL','OTHER'],budgets:{},opening:{},autopays:[],ids:[]}}
 var db=load();
@@ -82,8 +83,8 @@ saveOpeningBalance:function(a,v){db.opening[a]=Number(v)||0;return'Saved opening
 getBalancesOnly:bal,
 getWishData:function(){var b=bal(),end=horizon(),due={},total=0,held=0;
  dueList().forEach(function(x){if(x.iso<=end)due[x.a.account]=(due[x.a.account]||0)+Number(x.a.amount||0)});
- Object.keys(b).forEach(function(k){if(k===HDn())return;total+=b[k];held+=Math.min(Math.max(b[k],0),due[k]||0)});
- return{money:Math.round((total-held)*100)/100,held:Math.round(held*100)/100,wishes:(db.wishes||[]).map(function(w){return Object.assign({},w,{goal:goalOf(w.name)})})}},
+ Object.keys(b).forEach(function(k){total+=b[k];held+=Math.min(Math.max(b[k],0),due[k]||0)});
+ return{saving:looseSaving(),money:Math.round((total-held)*100)/100,held:Math.round(held*100)/100,wishes:(db.wishes||[]).map(function(w){return Object.assign({},w,{goal:goalOf(w.name)})})}},
 starWish:function(n){(db.wishes||[]).forEach(function(w){w.star=w.name===n?!w.star:false});return'ok'},
 buyWish:function(n,acc,cat){var w=(db.wishes||[]).filter(function(x){return x.name===n})[0];
  if(!w)return'Wish not found';if(db.accounts.indexOf(acc)<0)return'Choose an account';if(!cat)return'Choose a category';
@@ -398,6 +399,8 @@ html body .chips button.chip{width:auto!important;margin:0!important;padding:8px
 .wishHead,html .wishRow:not(.plain){grid-template-columns:minmax(0,1fr) 74px 74px 64px}
 .wishRow .wAct{display:grid;grid-template-columns:30px 30px;gap:4px;justify-content:end}
 html .wishRow .wAct .delbtn{width:30px;height:30px;margin:0;padding:0;font-size:14px}
+html .wishRow.savingRow{border-style:dashed;border-color:#8e44ad;cursor:default}
+html .wishRow.savingRow .wName,html .wishRow.savingRow .wValue{color:#8e44ad;font-weight:700}
 .wishRow.starred{border:2px solid #ff9f0a!important}
 /* popups */
 .sheet{position:fixed;inset:0;z-index:110;background:rgba(0,0,0,.45);padding:80px 14px 14px;box-sizing:border-box}
@@ -859,11 +862,18 @@ function loadWishes(){
     const fill=w=>Math.min(1,have.get(w)/w.value);
     if(!shared) r.wishes.sort((a,b)=>fill(b)-fill(a)||a.value-b.value);
     const notes=[];
-    if(r.held>0) notes.push(rupees(r.held)+' kept for auto-pay (30 days)');
+    if(r.held>0) notes.push(rupees(r.held)+' kept for SIP (30 days)');
     if(aside>0) notes.push(rupees(aside)+' set aside');
     const held=document.getElementById('wishMoney');
-    held.hidden=!(notes.length&&r.wishes.length);
+    held.hidden=!(notes.length&&(r.wishes.length||r.saving>0));
     held.textContent=notes.join(' · ');
+    if(r.saving>0||r.wishes.length){
+      const sr=document.createElement('div'); sr.className='wishRow plain savingRow'; sr.style.setProperty('--fill','0%');
+      [['wName','💰 Saving'],['wShort',''],['wValue',rupees(r.saving||0)]].forEach(c=>{const e=document.createElement('span'); e.className=c[0]; e.textContent=c[1]; sr.append(e);});
+      sr.title='Saved without choosing a goal';
+      list.append(sr);
+    }
+    document.getElementById('wishHead').style.display=(r.wishes.length||r.saving>0)?'':'none';
     r.wishes.forEach(w=>list.append(wishCard(w,have.get(w))));
   }).getWishData();
 }
