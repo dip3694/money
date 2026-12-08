@@ -43,6 +43,7 @@ function nextMonth(m){var y=+m.split('-')[0],n=+m.split('-')[1];return n===12?(y
 function isoIn(m,day){var y=+m.split('-')[0],n=+m.split('-')[1];return m+'-'+p2(Math.min(Number(day),new Date(y,n,0).getDate()))}
 function postIncome(){var t=today(),count=0;(db.recurring||[]).forEach(function(r){
  for(var i=0;i<36&&isoIn(r.next,r.day)<=t;i++){db.entries.push({date:isoIn(r.next,r.day),amount:Number(r.amount),from:r.account,for:'SOURCE: '+r.source,notes:'Repeat income (auto-added)',type:'INCOME'});r.next=nextMonth(r.next);count++}});return count}
+var UNDOABLE={deleteEntryRow:'Entry deleted',updateEntryRow:'Entry edited',saveBudget:'Budget changed',saveAutopay:'Auto-pay added',updateAutopay:'Auto-pay changed',deleteAutopay:'Auto-pay deleted',deleteWish:'Wish deleted',editWish:'Wish edited',buyWish:'Wish bought'};
 var API={
 renameCategory:function(old,n){n=String(n).trim();var i=db.cats.indexOf(old);if(i<0)return'Category not found';if(!n)return'Enter a name';
  if(db.cats.some(function(c,k){return k!==i&&c.toUpperCase()===n.toUpperCase()}))return'Already exists';
@@ -51,6 +52,11 @@ renameCategory:function(old,n){n=String(n).trim();var i=db.cats.indexOf(old);if(
  (db.recurring||[]).forEach(function(r){if(r.source===old)r.source=n});
  if(old in db.budgets&&old!==n){db.budgets[n]=db.budgets[old];delete db.budgets[old]}
  return'Renamed'},
+getUndo:function(){try{var x=JSON.parse(localStorage.getItem('mw_undo'));return x?{t:x.t,label:x.label}:null}catch(e){return null}},
+undoLast:function(){var x=null;try{x=JSON.parse(localStorage.getItem('mw_undo'))}catch(e){}if(!x)return'Nothing to undo';
+ if(localStorage.getItem(K)!==x.after)return'Cannot undo: something changed since';
+ if(x.before===null)localStorage.removeItem(K);else localStorage.setItem(K,x.before);
+ localStorage.removeItem('mw_undo');db=load();return'Restored'},
 getRecurring:function(){return db.recurring||[]},
 deleteRecurring:function(i){(db.recurring||[]).splice(i,1);return'Stopped'},
 getTrash:function(){return db.trash||null},
@@ -68,7 +74,9 @@ addCategory:function(n){return addTo(db.cats,n)},removeCategory:function(n){retu
 getHDFCStatus:hs,
 getLimit:function(){return{account:HDn(),limit:LIMv()}},
 setLimit:function(a,l){l=Number(l);if(!(l>0))return'Enter a limit above 0';if(db.accounts.indexOf(a)<0)return'Choose an account';db.limitAcct=a;db.limit=l;return'Saved'},
-saveEntry:function(d){if(d&&d.id&&db.ids.indexOf(String(d.id))>=0)return'Already saved';var x=mk(d);db.entries.push(x.e);
+saveEntry:function(d){if(d&&d.id&&db.ids.indexOf(String(d.id))>=0)return'Already saved';
+ if(d&&d.type==='EXPENSE'&&d.splits&&d.splits.length){d.splits.forEach(function(s){db.entries.push(mk({type:'EXPENSE',date:d.date,amount:s.amount,account:d.account,for:s.for,notes:d.notes}).e)});if(d.id){db.ids.push(String(d.id));db.ids=db.ids.slice(-200)}return'Saved '+d.splits.length+' split entries'}
+ var x=mk(d);db.entries.push(x.e);
  if(d.repeat&&x.e.type==='INCOME'&&d.account&&d.for){var day=+x.e.date.slice(8),m=nextMonth(ym(x.e.date)),t=today();
   while(isoIn(m,day)<=t)m=nextMonth(m);
   db.recurring=db.recurring||[];db.recurring.push({account:d.account,source:d.for,amount:x.e.amount,day:day,next:m})}
@@ -140,7 +148,7 @@ getAutopaySummary:function(m){var b=bal(),by={};db.autopays.forEach(function(a){
 getAppUrl:function(){var u;try{u=window.top.location.href}catch(e){u=location.href}return u.split('#')[0].split('?')[0]}};
 function mkRun(ok,fail){var o={withSuccessHandler:function(f){return mkRun(f,fail)},withFailureHandler:function(f){return mkRun(ok,f)}};
  Object.keys(API).forEach(function(k){o[k]=function(){var a=arguments;setTimeout(function(){var r,err=null;
-  try{db=load();r=API[k].apply(null,a);sv();if(r!==undefined)r=JSON.parse(JSON.stringify(r))}catch(e){err=e}
+  try{db=load();var u=UNDOABLE[k],pre=u?localStorage.getItem(K):null;r=API[k].apply(null,a);sv();if(u&&pre!==localStorage.getItem(K)){try{localStorage.setItem('mw_undo',JSON.stringify({t:Date.now(),label:u,before:pre,after:localStorage.getItem(K)}))}catch(e2){}}if(r!==undefined)r=JSON.parse(JSON.stringify(r))}catch(e){err=e}
   if(err){if(fail)fail(err);else console.error(err)}else if(ok)ok(r)},0)}});return o}
 window.google={script:{run:mkRun(),url:{getLocation:function(cb){var p={};new URLSearchParams(location.search).forEach(function(v,k){p[k]=v});cb({parameter:p})}}}};
 if(window===window.top){var wo=window.open;window.open=function(u){u=String(u||'');if(u.indexOf('view=detail')<0)return wo.apply(window,arguments);
@@ -414,7 +422,8 @@ html .wishRow.savingRow .wName,html .wishRow.savingRow .wValue{color:#8e44ad;fon
 #pinHint[hidden],#hintLabel[hidden]{display:none!important}
 html body #lockScreen button#forgotPin{margin-top:36px!important}
 .lockTitle{font-size:22px;font-weight:700;margin-bottom:12px}
-#lockPin{max-width:180px;text-align:center;font-size:28px;letter-spacing:10px}
+#lockPin{max-width:260px;text-align:center;font-size:24px;letter-spacing:4px}
+#unlockBtn[hidden]{display:none!important}
 html body #lockScreen button.linkBtn{width:auto!important;margin-top:24px!important;background:none!important;border:0!important;box-shadow:none!important;color:var(--accent)!important;font-size:15px!important}
 /* where money went */
 .spendNote{font-size:12px;opacity:.7;margin-top:4px}
@@ -627,6 +636,12 @@ html body .popHead button#apClose{flex:none!important;width:36px!important;heigh
   </div>
 </div>
 
+<label class="tick" id="splitRow" hidden><input type="checkbox" id="splitOn" onchange="splitToggle()"> Split across categories</label>
+<div id="splitBox" hidden>
+  <div id="splitLines"></div>
+  <button type="button" class="smallbtn" style="width:100%" onclick="addSplitLine()">+ Add category</button>
+  <div id="splitLeft"></div>
+</div>
 <div id="hdfcNote" class="checkCard"></div>
 
 <label>NOTES</label><input id="notes">
@@ -696,6 +711,7 @@ html body .popHead button#apClose{flex:none!important;width:36px!important;heigh
 <div class="accSection-body">
 <label>MONTH</label>
 <input type="month" id="monthPick" onchange="loadSummary()">
+<button class="smallbtn" style="width:100%" onclick="downloadReport()">⬇︎ Download this month (CSV)</button>
 <div id="balBox"></div>
 <div class="sumBox" id="sumBox"></div>
 <div id="checkBox" style="margin-top:12px">Loading...</div>
@@ -897,6 +913,10 @@ function saveWishUI(){
   if(editingWish===null) run.saveWish(n,v); else run.editWish(editingWish,n,v);
 }
 function loadEntryBalances(){
+  refreshBalances();
+  if(window.mwReady){ loadHome(); if(homeTab==='sip') loadSip(); if(homeTab==='entry') loadEntryList(); }
+}
+function refreshBalances(){
   loadWishes();
   google.script.run.withSuccessHandler(bal=>{
     let html='';
@@ -1028,6 +1048,7 @@ function toggleType(){
   if(type==='SAVING') fillGoal();
   document.getElementById('repeatRow').hidden = !isIncome || !!editingRow;
   if(!isIncome) document.getElementById('repeatIncome').checked=false;
+  if(window.splitSync) splitSync();
 }
 function save(){
   const g=id=>document.getElementById(id).value;
@@ -1037,6 +1058,7 @@ function save(){
   const data={date:g('date'),amount:g('amount'),type:g('type'),account:g('account'),from:g('from'),to:g('to'),for:g('for'),notes:g('notes')};
   data.goal=data.type==='SAVING'?g('goalSel'):undefined;
   data.repeat=!editingRow&&data.type==='INCOME'&&document.getElementById('repeatIncome').checked;
+  if(data.type==='EXPENSE'&&!editingRow&&document.getElementById('splitOn').checked){const sp=readSplit(); if(sp.error){alert(sp.error);b.disabled=false;return;} data.splits=sp.lines; data.for='';}
   if(data.repeat&&(!data.account||!data.for)){alert('Choose TO and SOURCE for a repeating income');b.disabled=false;return;}
   if(editingRow){
     if(!navigator.onLine){
@@ -1128,6 +1150,7 @@ function cancelEdit(){
   document.getElementById('entryPop').hidden=true;
 }
 function openEntryPop(){
+  if(window.splitReset) splitReset();
   $id('repeatIncome').checked=false; toggleType();
   if(!editingRow) $id('date').value=todayISO();
   $id('entryTitle').textContent='✏️';
@@ -1172,6 +1195,12 @@ function showTab(name){
   document.getElementById('summaryTab').style.display = name==='summary'?'block':'none';
   if(name==='history') loadHistory();
   if(name==='summary'){ loadAutopays(); loadOpeningBalances(); refreshAllLists(); }
+  if(!window.mwReady) return; // the rest needs the whole page to be loaded
+  closePlus();
+  $id('sumHeadBox').hidden=name!=='summary';
+  $id('histHead').hidden=name!=='history';
+  if(name!=='summary') setOrdering(false);
+  document.querySelectorAll('.navBtns button').forEach(b=>b.classList.toggle('on',b.dataset.n===name));
 }
 let currentFilteredRows=[];
 
@@ -1577,8 +1606,8 @@ document.addEventListener('visibilitychange',function(){
 </div></div>
 <div id="pinPop" class="sheet" hidden><div class="popCard">
   <div class="popTitle" id="pinTitle"></div>
-  <label id="pinLabel1"></label><input id="pin1" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
-  <label id="pinLabel2">TYPE IT AGAIN</label><input id="pin2" type="password" inputmode="numeric" maxlength="4" autocomplete="off">
+  <label id="pinLabel1"></label><input id="pin1" type="password" inputmode="text" maxlength="32" autocomplete="off">
+  <label id="pinLabel2">TYPE IT AGAIN</label><input id="pin2" type="password" inputmode="text" maxlength="32" autocomplete="off">
   <label id="hintLabel">HINT (HELPS YOU REMEMBER)</label><input id="pinHint" type="text" maxlength="60" autocomplete="off" placeholder="e.g. old house number">
   <div class="pinMsg" id="pinMsg"></div>
   <div class="popRow"><button class="popCancel" onclick="document.getElementById('pinPop').hidden=true">Cancel</button><button id="pinOk" onclick="savePin()">Save</button></div>
@@ -1592,8 +1621,9 @@ document.addEventListener('visibilitychange',function(){
 <div id="undoBar" hidden><span id="undoText"></span><button class="noteBtn" onclick="undoNow()">Undo</button></div>
 <div id="lockScreen" hidden>
   <div class="lockTitle">Enter PIN</div>
-  <input id="lockPin" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="PIN">
+  <input id="lockPin" type="password" inputmode="numeric" maxlength="32" autocomplete="off" aria-label="PIN">
   <div class="pinMsg" id="lockMsg"></div>
+  <button class="linkBtn" id="unlockBtn" onclick="tryUnlock(false)" hidden>Unlock</button>
   <button class="linkBtn" id="faceBtn" onclick="faceUnlock()" hidden>Use Face ID</button>
   <button class="linkBtn" id="forgotPin" onclick="showHint()">Forgot PIN?</button>
   <div id="hintText"></div>
@@ -1623,7 +1653,7 @@ function loadHome(){
       notes.append(n);
     });
     const age=backupAge();
-    if(h.hasData&&(age===null||age>=3)){
+    if(h.hasData&&(age===null||age>=1)){
       const n=make('div','note withBtn'), b=make('button','noteBtn','Backup');
       b.onclick=()=>{ const m=document.querySelector('[title="Download backup"]'); if(m) m.click(); };
       n.append(make('span','',backupText()),b);
@@ -1689,18 +1719,33 @@ function loadSpending(){
 }
 
 /* PIN lock: stops casual viewing; only a salted hash of the PIN is kept */
-async function pinHash(pin,salt){
-  const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(salt+':'+pin));
-  return Array.from(new Uint8Array(d)).map(x=>x.toString(16).padStart(2,'0')).join('');
+async function pinHash(pin,salt,v){
+  const enc=new TextEncoder(), hex=b=>Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,'0')).join('');
+  if(v===2){
+    // slow hash: each guess costs real time
+    const k=await crypto.subtle.importKey('raw',enc.encode(pin),'PBKDF2',false,['deriveBits']);
+    return hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:enc.encode(salt),iterations:150000,hash:'SHA-256'},k,256));
+  }
+  return hex(await crypto.subtle.digest('SHA-256',enc.encode(salt+':'+pin)));
 }
 function pinData(){ try{ return JSON.parse(store.get('mw_pin')); }catch(e){ return null; } }
-function lockNow(){ if(!pinData()) return; if(document.activeElement) document.activeElement.blur(); $id('lockPin').value=''; $id('lockMsg').textContent=''; $id('hintText').textContent=''; $id('erasePin').hidden=true; $id('lockScreen').hidden=false; }
-$id('lockPin').addEventListener('input',async e=>{
-  const v=e.target.value, p=pinData(); if(v.length<4||!p) return;
-  if(await pinHash(v,p.salt)===p.hash){ $id('lockScreen').hidden=true; e.target.blur(); }
-  else { $id('lockMsg').textContent='Wrong PIN'; }
-  e.target.value='';
-});
+function lockNow(){ const p=pinData(); if(!p) return; if(document.activeElement) document.activeElement.blur(); const el=$id('lockPin'); el.value=''; el.inputMode=(!p.v||p.num)?'numeric':'text'; $id('unlockBtn').hidden=!p.v; $id('lockMsg').textContent=''; $id('hintText').textContent=''; $id('erasePin').hidden=true; $id('lockScreen').hidden=false; }
+async function tryUnlock(auto){
+  const p=pinData(), el=$id('lockPin'), v=el.value; if(!p||!v) return;
+  // an old 4-digit PIN still unlocks as soon as 4 digits are typed; a new PIN needs Enter or Unlock
+  if(auto&&(p.v||v.length<4)) return;
+  let f={n:0,until:0}; try{ f=JSON.parse(store.get('mw_fail'))||f; }catch(e){}
+  const wait=Math.ceil((f.until-Date.now())/1000);
+  if(wait>0){ $id('lockMsg').textContent='Too many tries. Wait '+wait+' seconds'; el.value=''; return; }
+  if(await pinHash(v,p.salt,p.v)===p.hash){ store.del('mw_fail'); $id('lockScreen').hidden=true; el.blur(); el.value=''; return; }
+  f.n=(f.n||0)+1;
+  if(f.n>=3) f.until=Date.now()+Math.min(300,5*Math.pow(2,f.n-3))*1000;
+  store.set('mw_fail',JSON.stringify(f));
+  $id('lockMsg').textContent=f.n>=3?'Wrong PIN. Wait before the next try.':'Wrong PIN';
+  el.value='';
+}
+$id('lockPin').addEventListener('input',()=>tryUnlock(true));
+$id('lockPin').addEventListener('keydown',e=>{ if(e.key==='Enter') tryUnlock(false); });
 function showHint(){
   $id('erasePin').hidden=false;
   const p=pinData();
@@ -1709,33 +1754,33 @@ function showHint(){
 function forgotPin(){
   const t=prompt('Without the PIN, the only way in is to ERASE all data in this app, then restore your backup file.\n\nType ERASE to continue.');
   if(t!=='ERASE') return;
-  store.del('mw_db'); store.del('mw_pin'); store.del('mw_face'); location.reload();
+  store.del('mw_db'); store.del('mw_pin'); store.del('mw_face'); store.del('mw_fail'); store.del('mw_snaps'); store.del('mw_undo'); location.reload();
 }
 function openPin(){
   toggleSettings();
   if(!window.crypto||!crypto.subtle){ alert('PIN lock needs the https app link.'); return; }
   const on=!!pinData();
-  $id('pinTitle').textContent=on?'Turn off PIN':'Set a 4-digit PIN';
-  $id('pinLabel1').textContent=on?'CURRENT PIN':'NEW PIN';
+  $id('pinTitle').textContent=on?'Turn off PIN':'Set a PIN or passphrase';
+  $id('pinLabel1').textContent=on?'CURRENT PIN':'NEW PIN OR PASSPHRASE (6+ CHARACTERS)';
   $id('pin2').hidden=$id('pinLabel2').hidden=$id('pinHint').hidden=$id('hintLabel').hidden=on;
   $id('pinOk').textContent=on?'Turn off':'Save';
   $id('pin1').value=$id('pin2').value=$id('pinHint').value=''; $id('pinMsg').textContent=''; $id('pinPop').hidden=false;
 }
 async function savePin(){
   const p=pinData(), a=$id('pin1').value, msg=$id('pinMsg');
-  if(p){ if(await pinHash(a,p.salt)!==p.hash){ msg.textContent='Wrong PIN'; return; } store.del('mw_pin'); }
+  if(p){ if(await pinHash(a,p.salt,p.v)!==p.hash){ msg.textContent='Wrong PIN'; return; } store.del('mw_pin'); store.del('mw_fail'); }
   else {
-    if(!/^\d{4}$/.test(a)){ msg.textContent='Enter 4 digits'; return; }
-    if(a!==$id('pin2').value){ msg.textContent='The two PINs do not match'; return; }
+    if(a.length<6){ msg.textContent='Use at least 6 characters'; return; }
+    if(a!==$id('pin2').value){ msg.textContent='The two entries do not match'; return; }
     const hint=$id('pinHint').value.trim();
     if(!hint){ msg.textContent='Write a hint'; return; }
-    if(hint.replace(/\D/g,'').includes(a)){ msg.textContent='The hint must not contain the PIN'; return; }
+    if(hint.toLowerCase().includes(a.toLowerCase())){ msg.textContent='The hint must not contain the PIN'; return; }
     const salt=Array.from(crypto.getRandomValues(new Uint8Array(8))).join('.');
-    store.set('mw_pin',JSON.stringify({salt:salt,hash:await pinHash(a,salt),hint:hint}));
+    store.set('mw_pin',JSON.stringify({v:2,salt:salt,hash:await pinHash(a,salt,2),hint:hint,num:/^\d+$/.test(a)}));
   }
   $id('pinPop').hidden=true; if(!pinData()) store.del('mw_face'); pinState(); faceState();
 }
-function pinState(){ $id('pinState').textContent=pinData()?'On':'Off'; }
+function pinState(){ const s=$id('pinState'); if(!s) return; const on=!!pinData(); s.textContent='\u{1F511}'; s.style.opacity=on?'1':'.4'; if(s.parentNode) s.parentNode.title='PIN lock: '+(on?'On':'Off'); }
 let hiddenAt=0;
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden) hiddenAt=Date.now();
@@ -1746,7 +1791,8 @@ document.addEventListener('visibilitychange',()=>{
 const sumSections=()=>Array.from(document.querySelectorAll('#summaryTab > details.accSection'));
 function setOrdering(on){
   $id('summaryTab').classList.toggle('ordering',on);
-  $id('orderBtn').textContent=on?'Done':'⇅ Rearrange';
+  $id('orderDone').hidden=!on;
+  $id('orderBtn').textContent=on?'✔︎':'⇅';
   if(on) sumSections().forEach(d=>d.open=false);
 }
 function toggleOrder(){ setOrdering(!$id('summaryTab').classList.contains('ordering')); }
@@ -1793,17 +1839,11 @@ function dragSection(d,handle){
 })();
 
 /* connect to the existing screens */
-const baseBalances=loadEntryBalances; loadEntryBalances=function(){ baseBalances(); loadHome(); if(homeTab==='sip') loadSip(); if(homeTab==='entry') loadEntryList(); };
-const baseTab=showTab; showTab=function(name){
-  baseTab(name); closePlus();
-  $id('sumHeadBox').hidden=name!=='summary';
-  if(name!=='summary') setOrdering(false);
-};
 function closePlus(){ $id('plusMenu').hidden=true; $id('entryPlus').setAttribute('aria-expanded','false'); }
 function togglePlus(){ const m=$id('plusMenu'); m.hidden=!m.hidden; $id('entryPlus').setAttribute('aria-expanded',String(!m.hidden)); }
 function plusPick(what){ closePlus(); if(what==='wish'){ setHomeTab('wish'); openWish(); } else if(what==='ap') openApPop(); else { openEntryPop(); if(what==='save'){ $id('type').value='SAVING'; toggleType(); checkHDFCLive(); } } }
 document.addEventListener('click',e=>{ if(!e.target.closest('#plusMenu,#entryPlus')) closePlus(); });
-const baseSummary=loadSummary; loadSummary=function(){ baseSummary(); loadSpending(); loadIncome(); };
+const baseSummary=loadSummary; loadSummary=function(){ baseSummary(); loadSpending(); loadIncome(); checkUndo(); };
 function loadIncome(){
   google.script.run.withSuccessHandler(list=>{
     const box=$id('incomeList'); box.innerHTML='';
@@ -1834,7 +1874,7 @@ function loadSip(){
       const tbl=rows.length?apTable(rows,balances,'editSip'):'', t=apTable.totals||{amt:0,hdfcShort:0};
       const totRow=rows.length?'<div class="apRow apCols apTotal"><span class="apTotLbl">TOTAL</span><span>'+(t.hdfcShort>0?t.hdfcShort:'✓')+'</span><span>'+t.amt+'</span><span></span></div>':'';
       $id('sipList').innerHTML=rows.length?totRow+tbl:'<div class="spendNote">No pending auto-pay. Add one in Summary → Auto-Pay Schedule.</div>';
-      baseBalances(); // a payment that fell due changes the account boxes
+      refreshBalances(); // a payment that fell due changes the account boxes
     }).getBalancesOnly();
   }).processAutopays();
 }
@@ -1847,14 +1887,20 @@ function checkUndo(){
   google.script.run.withSuccessHandler(x=>{
     if(!x||x.t===undoShown||Date.now()-x.t>10000) return;
     undoShown=x.t;
-    $id('undoText').textContent=x.kind==='wish'?'"'+x.item.name+'" deleted':'Entry deleted';
+    $id('undoText').textContent=x.label;
     $id('undoBar').hidden=false; clearTimeout(undoTimer);
     undoTimer=setTimeout(()=>{ $id('undoBar').hidden=true; },10000);
-  }).getTrash();
+  }).getUndo();
 }
 function undoNow(){
   $id('undoBar').hidden=true;
-  google.script.run.withSuccessHandler(()=>{ loadEntryBalances(); if($id('navSel').value==='history') loadHistory(); }).undoDelete();
+  google.script.run.withSuccessHandler(m=>{
+    if(m!=='Restored') alert(m);
+    loadEntryBalances();
+    const t=$id('navSel').value;
+    if(t==='history') loadHistory();
+    if(t==='summary'){ loadSummary(); loadAutopays(); }
+  }).undoLast();
 }
 const baseWishes=loadWishes; loadWishes=function(){ baseWishes(); checkUndo(); };
 const baseHistory=loadHistory; loadHistory=function(){ baseHistory(); checkUndo(); };
@@ -1946,12 +1992,7 @@ if('serviceWorker' in navigator && location.protocol!=='file:'){ navigator.servi
 (function(){try{
 var $=function(i){return document.getElementById(i)};
 /* History title lives in the header */
-var _st=showTab;showTab=function(n){_st(n);var h=$('histHead');if(h)h.hidden=n!=='history'};
 var h0=$('histHead');if(h0)h0.hidden=$('navSel').value!=='history';
-/* Rearrange: symbol only, inside settings */
-setOrdering=function(on){$('summaryTab').classList.toggle('ordering',on);$('orderDone').hidden=!on;$('orderBtn').textContent=on?'✔︎':'⇅';if(on)sumSections().forEach(function(d){d.open=false})};
-/* PIN: symbol only, dimmed when off */
-pinState=function(){var s=$('pinState');if(!s)return;var on=!!pinData();s.textContent='🔑';s.style.opacity=on?'1':'.4';if(s.parentNode)s.parentNode.title='PIN lock: '+(on?'On':'Off')};
 function org(){var m=$('setMenu');if(!m)return;var box=m.querySelector('.setIcons');
  if(!box){box=document.createElement('div');box.className='setIcons';var th=m.querySelector('#themeSeg');if(th)th.insertAdjacentElement('afterend',box);else m.appendChild(box)}
  var ob=$('orderBtn');
@@ -2001,9 +2042,127 @@ var saved='';try{saved=localStorage.getItem('mw_accent')||''}catch(e){}
 apply(/^#[0-9a-f]{6}$/i.test(saved)?saved:'');
 }catch(e){}})();
 </script>
+<style>
+#splitBox{margin-top:8px}
+#splitBox[hidden]{display:none}
+#splitLines .fieldRow{align-items:center;margin-top:6px}
+#splitLines select,#splitLines input{margin-top:0}
+#splitLeft{margin:8px 0;font-weight:600;font-size:14px}
+</style>
 <script>
-(function(){var _s=showTab;showTab=function(n){_s(n);document.querySelectorAll('.navBtns button').forEach(function(b){b.classList.toggle('on',b.dataset.n===n)})};
-showTab(document.getElementById('navSel').value||'entry')})();
+/* split transactions: one payment, several categories */
+let splitList=[];
+function splitSync(){
+  const on0=$id('splitOn'); if(!on0) return;
+  const ok=$id('type').value==='EXPENSE'&&!editingRow;
+  $id('splitRow').hidden=!ok;
+  if(!ok) on0.checked=false;
+  const on=on0.checked;
+  $id('splitBox').hidden=!on;
+  $id('for').parentNode.style.display=(on||$id('type').value==='SAVING')?'none':'';
+}
+function splitReset(){
+  if(!$id('splitOn')) return;
+  $id('splitOn').checked=false; $id('splitLines').innerHTML=''; $id('splitLeft').textContent='';
+}
+function splitToggle(){
+  if(!$id('splitOn').checked){ splitSync(); return; }
+  google.script.run.withSuccessHandler(l=>{
+    splitList=l.forList;
+    if(!$id('splitLines').children.length){ addSplitLine(); addSplitLine(); }
+    splitSync(); splitLeft();
+  }).getLists();
+}
+function addSplitLine(){
+  const row=make('div','fieldRow');
+  const s=document.createElement('select'); s.className='spCat'; s.append(new Option('Category',''));
+  splitList.forEach(c=>s.append(new Option(c,c)));
+  const a=document.createElement('input'); a.type='number'; a.inputMode='decimal'; a.className='spAmt'; a.placeholder='₹'; a.oninput=splitLeft;
+  const x=make('button','delbtn','✕'); x.type='button'; x.title='Remove line'; x.onclick=()=>{ row.remove(); splitLeft(); };
+  const c1=make('div'), c2=make('div'); c1.style.flex='1.4'; c2.style.flex='1'; c1.append(s); c2.append(a);
+  row.append(c1,c2,x);
+  $id('splitLines').append(row);
+}
+function splitLeft(){
+  const total=Number($id('amount').value)||0; let sum=0;
+  $id('splitLines').querySelectorAll('.spAmt').forEach(i=>{ sum+=Number(i.value)||0; });
+  const left=Math.round((total-sum)*100)/100, el=$id('splitLeft');
+  el.textContent=left===0?'✓ Adds up to '+rupees(total):'Left to assign: '+rupees(left);
+  el.style.color=left===0?'#1e9e45':(left<0?'#ff453a':'');
+}
+function readSplit(){
+  const total=Math.round(Number($id('amount').value)*100)/100, lines=[]; let sum=0;
+  for(const r of Array.from($id('splitLines').children)){
+    const c=r.querySelector('.spCat').value, v=Math.round(Number(r.querySelector('.spAmt').value)*100)/100;
+    if(!c&&!v) continue;
+    if(!c) return {error:'Choose a category for each split line'};
+    if(!(v>0)) return {error:'Enter an amount above 0 for each split line'};
+    lines.push({for:c,amount:v}); sum+=v;
+  }
+  if(!$id('account').value) return {error:'Choose the account'};
+  if(lines.length<2) return {error:'Add at least two categories, or turn Split off'};
+  if(Math.abs(sum-total)>0.005) return {error:'The lines add up to '+rupees(sum)+' but the total is '+rupees(total)};
+  return {lines:lines};
+}
+$id('amount').addEventListener('input',splitLeft);
+$id('quickAmtSel').addEventListener('change',()=>setTimeout(splitLeft,0));
+
+/* monthly report: one tap, opens in Excel or Sheets */
+function csvCell(v){ let t=String(v==null?'':v); if(/^[=+\-@\t\r]/.test(t)) t="'"+t; return '"'+t.replace(/"/g,'""')+'"'; }
+function downloadReport(){
+  const m=$id('monthPick').value||todayISO().slice(0,7);
+  google.script.run.withSuccessHandler(rows=>{
+    if(!rows.length){ alert('No entries in '+m.slice(5)+'/'+m.slice(0,4)); return; }
+    rows=rows.slice().reverse();
+    const out=[['SR','Date','Type','Amount','Account','For','Notes'].map(csvCell).join(',')];
+    let ex=0,inc=0,tr=0,sa=0; const cats={};
+    rows.forEach(r=>{
+      const a=Number(r.amount)||0;
+      if(r.type==='EXPENSE'){ ex+=a; cats[r.for]=(cats[r.for]||0)+a; }
+      else if(r.type==='INCOME') inc+=a; else if(r.type==='TRANSFER') tr+=a; else if(r.type==='SAVING') sa+=a;
+      out.push([r.sr,r.date,r.type,a,r.from,r.for,r.notes||''].map((x,k)=>k===3?x:csvCell(x)).join(','));
+    });
+    const r2=n=>Math.round(n*100)/100;
+    out.push('',csvCell('SUMMARY '+m));
+    [['Total expense',ex],['Total income',inc],['Total transfer',tr],['Total saving',sa]].forEach(x=>out.push(csvCell(x[0])+','+r2(x[1])));
+    out.push('',csvCell('EXPENSE BY CATEGORY'));
+    Object.keys(cats).sort((p,q)=>cats[q]-cats[p]).forEach(k=>out.push(csvCell(k)+','+r2(cats[k])));
+    const a=make('a'); a.href=URL.createObjectURL(new Blob(['﻿'+out.join('\r\n')],{type:'text/csv'}));
+    a.download='money-wishes-report-'+m+'.csv'; document.body.append(a); a.click(); a.remove();
+  }).getEntriesForMonth(m);
+}
+
+/* automatic daily snapshot (kept inside the app, last 7 days) */
+function autoSnapshot(){
+  try{
+    const d=store.get('mw_db'); if(!d) return;
+    let sn={}; try{ sn=JSON.parse(store.get('mw_snaps'))||{}; }catch(e){}
+    const t=todayISO(); if(sn[t]) return;
+    sn[t]=d;
+    const keys=Object.keys(sn).sort(); while(keys.length>7) delete sn[keys.shift()];
+    store.set('mw_snaps',JSON.stringify(sn));
+  }catch(e){}
+}
+function restoreSnap(){
+  toggleSettings();
+  let sn={}; try{ sn=JSON.parse(store.get('mw_snaps'))||{}; }catch(e){}
+  const keys=Object.keys(sn).sort();
+  if(!keys.length){ alert('No snapshot yet. One is saved automatically each day you open the app.'); return; }
+  const k=prompt('Automatic snapshots (taken the first time you opened the app each day):\n'+keys.join('\n')+'\n\nType the date to restore:',keys[keys.length-1]);
+  if(!k||!sn[k]){ if(k) alert('No snapshot for that date'); return; }
+  let d; try{ d=JSON.parse(sn[k]); }catch(e){ alert('That snapshot cannot be read'); return; }
+  if(!confirm('Replace ALL current data with the snapshot from '+k+'? ('+(d.entries||[]).length+' entries)')) return;
+  store.set('mw_db',sn[k]); location.reload();
+}
+(function(){
+  autoSnapshot();
+  const b=make('button','setItem'); b.title='Restore automatic snapshot';
+  b.append(make('span','','Snapshot'),make('span','','🕘'));
+  b.onclick=restoreSnap; $id('setMenu').append(b);
+})();
+
+window.mwReady=true;
+showTab(document.getElementById('navSel').value||'entry');
 </script>
 <script>
 function loadLimit(){
