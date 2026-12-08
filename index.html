@@ -12,7 +12,7 @@ function sv(){localStorage.setItem(K,JSON.stringify(db))}
 function p2(n){return('0'+n).slice(-2)}
 function fmt(d){var p=d.split('-');return p[2]+'-'+p[1]+'-'+p[0]}
 function ym(d){return d.slice(0,7)}
-function R(r,i){return{row:i+2,sr:i+1,date:fmt(r.date),amount:r.amount,from:r.from,for:r.for,notes:r.notes,type:r.type}}
+function R(r,i){return{row:i+2,sr:i+1,date:fmt(r.date),amount:r.amount,from:r.from,for:r.for,notes:r.notes,type:r.type,grp:r.grp||''}}
 function mk(d){var a,f,t=null;
  if(d.type==='INCOME'){a=d.account;f='SOURCE: '+d.for;t=d.account}
  else if(d.type==='TRANSFER'){a=d.from;f='TO: '+d.to;t=d.to}
@@ -25,6 +25,9 @@ function dep(m,acc){var s=0;db.entries.forEach(function(r){if(ym(r.date)!==m)ret
 function warn(t,date){if(t!==HDn())return'';var s=dep(ym(date),HDn());
  if(s>LIMv())return' ⚠ HDFC deposits (income+transfer) this month ₹'+s+' exceeds limit ₹'+LIMv();
  if(s>=LIMv()*0.8)return' ⚠ Approaching HDFC limit ₹'+s+' / ₹'+LIMv();return''}
+function spentIn(c,m){var s=0;db.entries.forEach(function(r){if(r.type==='EXPENSE'&&r.for===c&&ym(r.date)===m)s+=r.amount});return Math.round(s*100)/100}
+function bw(cats,date){var m=ym(date),out=[],seen={};cats.forEach(function(c){if(seen[c])return;seen[c]=1;var L=Number(db.budgets[c]);if(!(L>0))return;var s=spentIn(c,m);
+ if(s>L)out.push(' ⚠ '+c+' budget exceeded: ₹'+s+' / ₹'+L);else if(s>=L*0.8)out.push(' ⚠ '+c+' at '+Math.round(s/L*100)+'% of budget: ₹'+s+' / ₹'+L)});return out.join('')}
 function hs(m){var t=dep(m,HDn());return{total:t,limit:LIMv(),remaining:Math.max(0,LIMv()-t)}}
 function bal(){var b={};db.accounts.forEach(function(a){b[a]=db.opening[a]||0});
  db.entries.forEach(function(r){var f=String(r.for);
@@ -43,7 +46,7 @@ function nextMonth(m){var y=+m.split('-')[0],n=+m.split('-')[1];return n===12?(y
 function isoIn(m,day){var y=+m.split('-')[0],n=+m.split('-')[1];return m+'-'+p2(Math.min(Number(day),new Date(y,n,0).getDate()))}
 function postIncome(){var t=today(),count=0;(db.recurring||[]).forEach(function(r){
  for(var i=0;i<36&&isoIn(r.next,r.day)<=t;i++){db.entries.push({date:isoIn(r.next,r.day),amount:Number(r.amount),from:r.account,for:'SOURCE: '+r.source,notes:'Repeat income (auto-added)',type:'INCOME'});r.next=nextMonth(r.next);count++}});return count}
-var UNDOABLE={deleteEntryRow:'Entry deleted',updateEntryRow:'Entry edited',saveBudget:'Budget changed',saveAutopay:'Auto-pay added',updateAutopay:'Auto-pay changed',deleteAutopay:'Auto-pay deleted',deleteWish:'Wish deleted',editWish:'Wish edited',buyWish:'Wish bought'};
+var UNDOABLE={deleteEntryRow:'Entry deleted',deleteSplit:'Split deleted',updateEntryRow:'Entry edited',saveBudget:'Budget changed',saveAutopay:'Auto-pay added',updateAutopay:'Auto-pay changed',deleteAutopay:'Auto-pay deleted',deleteWish:'Wish deleted',editWish:'Wish edited',buyWish:'Wish bought'};
 var API={
 renameCategory:function(old,n){n=String(n).trim();var i=db.cats.indexOf(old);if(i<0)return'Category not found';if(!n)return'Enter a name';
  if(db.cats.some(function(c,k){return k!==i&&c.toUpperCase()===n.toUpperCase()}))return'Already exists';
@@ -75,16 +78,21 @@ getHDFCStatus:hs,
 getLimit:function(){return{account:HDn(),limit:LIMv()}},
 setLimit:function(a,l){l=Number(l);if(!(l>0))return'Enter a limit above 0';if(db.accounts.indexOf(a)<0)return'Choose an account';db.limitAcct=a;db.limit=l;return'Saved'},
 saveEntry:function(d){if(d&&d.id&&db.ids.indexOf(String(d.id))>=0)return'Already saved';
- if(d&&d.type==='EXPENSE'&&d.splits&&d.splits.length){d.splits.forEach(function(s){db.entries.push(mk({type:'EXPENSE',date:d.date,amount:s.amount,account:d.account,for:s.for,notes:d.notes}).e)});if(d.id){db.ids.push(String(d.id));db.ids=db.ids.slice(-200)}return'Saved '+d.splits.length+' split entries'}
+ if(d&&d.type==='EXPENSE'&&d.splits&&d.splits.length){var g='s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),cs=[];d.splits.forEach(function(s){var e=mk({type:'EXPENSE',date:d.date,amount:s.amount,account:d.account,for:s.for,notes:d.notes}).e;e.grp=g;cs.push(s.for);db.entries.push(e)});if(d.id){db.ids.push(String(d.id));db.ids=db.ids.slice(-200)}return'Saved '+d.splits.length+' linked split entries'+bw(cs,d.date)}
  var x=mk(d);db.entries.push(x.e);
  if(d.repeat&&x.e.type==='INCOME'&&d.account&&d.for){var day=+x.e.date.slice(8),m=nextMonth(ym(x.e.date)),t=today();
   while(isoIn(m,day)<=t)m=nextMonth(m);
   db.recurring=db.recurring||[];db.recurring.push({account:d.account,source:d.for,amount:x.e.amount,day:day,next:m})}
- if(d.id){db.ids.push(String(d.id));db.ids=db.ids.slice(-200)}return'Saved. SR NO '+db.entries.length+warn(x.t,x.e.date)},
-updateEntryRow:function(n,d){var x=mk(d);var old=db.entries[n-2];if(d.type==='SAVING'&&d.goal===undefined&&old&&old.type==='SAVING')x.e.for=old.for;db.entries[n-2]=x.e;return'Updated SR at row '+n+warn(x.t,x.e.date)},
+ if(d.id){db.ids.push(String(d.id));db.ids=db.ids.slice(-200)}return'Saved. SR NO '+db.entries.length+warn(x.t,x.e.date)+(x.e.type==='EXPENSE'?bw([x.e.for],x.e.date):'')},
+updateEntryRow:function(n,d){var x=mk(d);var old=db.entries[n-2];if(d.type==='SAVING'&&d.goal===undefined&&old&&old.type==='SAVING')x.e.for=old.for;var extra='';if(old&&old.grp&&x.e.type==='EXPENSE'){x.e.grp=old.grp;var k=0;db.entries.forEach(function(r,i){if(i!==n-2&&r.grp===old.grp){r.date=x.e.date;r.from=x.e.from;r.notes=x.e.notes;k++}});if(k)extra=' (date, account and note also updated on '+k+' other split line'+(k>1?'s':'')+')'}
+ db.entries[n-2]=x.e;return'Updated SR at row '+n+extra+warn(x.t,x.e.date)+(x.e.type==='EXPENSE'?bw([x.e.for],x.e.date):'')},
 deleteEntryRow:function(n){var x=db.entries.splice(n-2,1)[0];if(x)db.trash={t:Date.now(),kind:'entry',item:x,at:n-2};return'Deleted'},
 getEntriesForMonth:function(m){return inP(m,7)},getEntriesForYear:function(y){return inP(y,4)},
 getEntryBySr:function(sr){var i=Number(String(sr).trim())-1;return db.entries[i]?R(db.entries[i],i):null},
+getSplitInfo:function(g){var c=0,t=0;db.entries.forEach(function(r){if(r.grp===g){c++;t+=r.amount}});return{count:c,total:Math.round(t*100)/100}},
+deleteSplit:function(g){var k=0;db.entries=db.entries.filter(function(r){if(r.grp===g){k++;return false}return true});return'Deleted '+k+' split lines'},
+getBudgetCheck:function(m,items){var add={},out=[];items.forEach(function(i){if(i.for)add[i.for]=(add[i.for]||0)+(Number(i.amount)||0)});
+ Object.keys(add).forEach(function(c){var L=Number(db.budgets[c]);if(!(L>0))return;var s=spentIn(c,m),a=Math.round((s+add[c])*100)/100;out.push({cat:c,spent:s,add:add[c],after:a,limit:L,pct:Math.round(a/L*100)})});return out},
 saveBudget:function(c,l){db.budgets[c]=l;return'Saved budget for '+c},
 getOpeningBalances:function(){return db.accounts.map(function(a){return{account:a,amount:db.opening[a]||0}})},
 saveOpeningBalance:function(a,v){db.opening[a]=Number(v)||0;return'Saved opening balance for '+a},
@@ -579,7 +587,7 @@ html body .popHead button#apClose{flex:none!important;width:36px!important;heigh
 <button id="entryPlus" title="Add" aria-label="Add" aria-expanded="false" onclick="togglePlus()">+</button>
 <div id="entryPop" class="sheet" hidden><div class="popCard">
 <div class="popHead"><div class="popTitle" id="entryTitle">✏️</div><button id="entryClose" title="Close" aria-label="Close" onclick="closeEntryPop()">✕</button></div>
-<div id="editBanner">Editing SR <span id="editSr"></span>. Update or cancel below.</div>
+<div id="editBanner">Editing SR <span id="editSr"></span>. Update or cancel below.<span id="splitNote"></span></div>
 <div class="fieldRow">
   <div>
     <label>TYPE</label>
@@ -643,6 +651,7 @@ html body .popHead button#apClose{flex:none!important;width:36px!important;heigh
   <div id="splitLeft"></div>
 </div>
 <div id="hdfcNote" class="checkCard"></div>
+<div id="budgetNote"></div>
 
 <label>NOTES</label><input id="notes">
 <label class="tick" id="repeatRow" hidden><input type="checkbox" id="repeatIncome"> Repeat every month</label>
@@ -1259,9 +1268,9 @@ function entryTable(rows){
   rows.forEach(r=>{
     const cls = r.type==='TRANSFER'?'trf':(r.type==='INCOME'?'inc':(r.type==='SAVING'?'sav':'exp'));
     const js=JSON.stringify(r).replace(/'/g,'\\u0027');
-    html+='<tr class="histRow '+cls+'" onclick=\'startEdit('+js+')\'><td>'+r.sr+'</td><td>'+r.date+'</td><td>'+r.amount+'</td><td>'+r.from+'</td><td>'+r.for+'</td>'
+    html+='<tr class="histRow '+cls+'" onclick=\'startEdit('+js+')\'><td>'+r.sr+'</td><td>'+r.date+'</td><td>'+r.amount+'</td><td>'+r.from+'</td><td>'+r.for+(r.grp?' 🔗':'')+'</td>'
         +'<td style="white-space:nowrap"><button class="editbtn" title="Edit" onclick=\'event.stopPropagation();startEdit('+js+')\'>✏️</button>'
-        +'<button class="delbtn" title="Delete" onclick="event.stopPropagation();delRow('+r.row+',this)">🗑️</button></td></tr>';
+        +'<button class="delbtn" title="Delete" onclick="event.stopPropagation();delRow('+r.row+',this,&quot;'+(r.grp||'')+'&quot;)">🗑️</button></td></tr>';
   });
   return html+'</table>';
 }
@@ -1310,15 +1319,29 @@ function renderHistory(){
   const html=entryTable(rows);
   document.getElementById('histBox').innerHTML=html;
 }
-function delRow(rowNum, btn){
+function delRow(rowNum, btn, grp){
+  const done=()=>{ loadHistory(); loadEntryBalances(); };
+  const one=()=>{ btn.disabled=true; btn.innerText='...'; google.script.run.withSuccessHandler(done).deleteEntryRow(rowNum); };
+  if(grp){
+    google.script.run.withSuccessHandler(i=>{
+      if(i.count>1){
+        if(confirm('This line is part of a split payment: '+i.count+' lines, total \u20b9'+i.total+'.\n\nOK = delete the WHOLE split\nCancel = choose again')){
+          btn.disabled=true; btn.innerText='...'; google.script.run.withSuccessHandler(done).deleteSplit(grp); return;
+        }
+        if(!confirm('Delete only this one line? The other lines stay.')) return;
+        one();
+      }else if(confirm('Delete this entry?')) one();
+    }).getSplitInfo(grp);
+    return;
+  }
   if(!confirm('Delete this entry?')) return;
-  btn.disabled=true; btn.innerText='...';
-  google.script.run.withSuccessHandler(()=>{ loadHistory(); loadEntryBalances(); }).deleteEntryRow(rowNum);
+  one();
 }
 function startEdit(r){
   editingRow=r.row;
   document.getElementById('editSr').innerText=r.sr;
   document.getElementById('editBanner').style.display='block';
+  document.getElementById('splitNote').textContent=r.grp?' This is one line of a split payment: date, account and note changes apply to every line.':'';
   document.getElementById('cancelEdit').style.display='block';
   document.getElementById('btn').innerText='UPDATE';
 
@@ -2063,7 +2086,7 @@ function splitSync(){
 }
 function splitReset(){
   if(!$id('splitOn')) return;
-  $id('splitOn').checked=false; $id('splitLines').innerHTML=''; $id('splitLeft').textContent='';
+  $id('splitOn').checked=false; $id('splitLines').innerHTML=''; $id('splitLeft').textContent=''; $id('budgetNote').innerHTML='';
 }
 function splitToggle(){
   if(!$id('splitOn').checked){ splitSync(); return; }
@@ -2160,6 +2183,30 @@ function restoreSnap(){
   b.append(make('span','','Snapshot'),make('span','','🕘'));
   b.onclick=restoreSnap; $id('setMenu').append(b);
 })();
+
+/* live budget check while typing an expense */
+function budgetLive(){
+  const box=$id('budgetNote'); if(!box) return;
+  const hide=()=>{ box.innerHTML=''; };
+  if($id('type').value!=='EXPENSE'||editingRow||!$id('date').value){ hide(); return; }
+  const items=[];
+  if($id('splitOn').checked){
+    $id('splitLines').querySelectorAll('.fieldRow').forEach(r=>items.push({for:r.querySelector('.spCat').value,amount:r.querySelector('.spAmt').value}));
+  }else items.push({for:$id('for').value,amount:$id('amount').value});
+  if(!items.some(i=>i.for&&Number(i.amount)>0)){ hide(); return; }
+  google.script.run.withSuccessHandler(list=>{
+    box.innerHTML='';
+    list.forEach(b=>{
+      const d=make('div','checkCard '+(b.pct>100?'checkBad':(b.pct>=80?'checkWarn':'checkOk')));
+      d.textContent=b.cat+' budget: ₹'+b.spent+' spent + ₹'+b.add+' now = ₹'+b.after+' of ₹'+b.limit+' ('+b.pct+'%)';
+      box.append(d);
+    });
+  }).getBudgetCheck($id('date').value.slice(0,7),items);
+}
+['for','amount','date','type'].forEach(i=>{ $id(i).addEventListener('input',budgetLive); $id(i).addEventListener('change',budgetLive); });
+$id('splitLines').addEventListener('input',budgetLive);
+$id('splitLines').addEventListener('change',budgetLive);
+$id('splitOn').addEventListener('change',()=>setTimeout(budgetLive,350));
 
 window.mwReady=true;
 showTab(document.getElementById('navSel').value||'entry');
