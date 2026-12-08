@@ -93,6 +93,8 @@ getSplitInfo:function(g){var c=0,t=0;db.entries.forEach(function(r){if(r.grp===g
 deleteSplit:function(g){var k=0;db.entries=db.entries.filter(function(r){if(r.grp===g){k++;return false}return true});return'Deleted '+k+' split lines'},
 getBudgetCheck:function(m,items){var add={},out=[];items.forEach(function(i){if(i.for)add[i.for]=(add[i.for]||0)+(Number(i.amount)||0)});
  Object.keys(add).forEach(function(c){var L=Number(db.budgets[c]);if(!(L>0))return;var s=spentIn(c,m),a=Math.round((s+add[c])*100)/100;out.push({cat:c,spent:s,add:add[c],after:a,limit:L,pct:Math.round(a/L*100)})});return out},
+getQuickAmts:function(){return db.quickAmts||[50,100,500,1000]},
+saveQuickAmts:function(arr){var v=[];(arr||[]).forEach(function(x){x=Math.round(Number(x)*100)/100;if(x>0&&v.indexOf(x)<0)v.push(x)});db.quickAmts=v.slice(0,12);return'Saved quick amounts'},
 saveBudget:function(c,l){db.budgets[c]=l;return'Saved budget for '+c},
 getOpeningBalances:function(){return db.accounts.map(function(a){return{account:a,amount:db.opening[a]||0}})},
 saveOpeningBalance:function(a,v){db.opening[a]=Number(v)||0;return'Saved opening balance for '+a},
@@ -608,13 +610,12 @@ html body .popHead button#apClose{flex:none!important;width:36px!important;heigh
   </div>
   <div style="flex:1">
     <label>QUICK</label>
-    <select id="quickAmtSel" onchange="applyQuickAmt()">
-      <option value="">--</option>
-      <option value="50">₹50</option>
-      <option value="100">₹100</option>
-      <option value="500">₹500</option>
-      <option value="1000">₹1000</option>
-    </select>
+    <div style="display:flex;gap:4px;align-items:center">
+      <select id="quickAmtSel" onchange="applyQuickAmt()" style="flex:1">
+        <option value="">--</option>
+      </select>
+      <button type="button" id="quickEditBtn" class="smallbtn" title="Edit quick amounts" onclick="editQuickAmts()" style="padding:6px 8px">✏️</button>
+    </div>
   </div>
 </div>
 
@@ -1030,6 +1031,25 @@ function removeCatUI(name){
 function fill(id,arr){
   document.getElementById(id).innerHTML='<option value="">Select</option>'+arr.map(x=>'<option>'+x+'</option>').join('');
 }
+let quickAmts=[50,100,500,1000];
+function fillQuickAmts(list){
+  quickAmts=list;
+  const sel=$id('quickAmtSel'); sel.innerHTML='';
+  sel.append(new Option('--',''));
+  list.forEach(v=>sel.append(new Option('₹'+v,String(v))));
+}
+function loadQuickAmts(){
+  google.script.run.withSuccessHandler(l=>fillQuickAmts(l)).getQuickAmts();
+}
+function editQuickAmts(){
+  const cur=quickAmts.join(', ');
+  const t=prompt('Your quick amounts, separated by commas (for example: 50, 120, 450, 1000):',cur);
+  if(t===null) return;
+  const nums=t.split(/[,\s]+/).filter(x=>x!=='').map(Number);
+  if(!nums.length||nums.some(n=>!(n>0))){ alert('Enter positive numbers only, separated by commas'); return; }
+  google.script.run.withSuccessHandler(m=>{ loadQuickAmts(); $id('msg').textContent=m; }).withFailureHandler(()=>alert('Could not save. Check your connection and try again.')).saveQuickAmts(nums);
+  fillQuickAmts(nums.map(n=>Math.round(n*100)/100).filter((n,i,a)=>a.indexOf(n)===i).slice(0,12));
+}
 function applyQuickAmt(){
   const sel=document.getElementById('quickAmtSel');
   if(sel.value) document.getElementById('amount').value=sel.value;
@@ -1159,6 +1179,7 @@ function cancelEdit(){
   document.getElementById('entryPop').hidden=true;
 }
 function openEntryPop(){
+  loadQuickAmts();
   if(window.splitReset) splitReset();
   $id('repeatIncome').checked=false; toggleType();
   if(!editingRow) $id('date').value=todayISO();
