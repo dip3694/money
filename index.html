@@ -223,8 +223,15 @@ button{width:100%;padding:14px;margin-top:18px;font-size:18px;background:var(--a
 .tabs{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--bg);border-top:1px solid var(--border);padding:8px 14px;max-width:420px;margin:auto;box-shadow:0 -2px 6px rgba(0,0,0,0.08)}
 .tabbtn{flex:1;padding:10px;text-align:center;background:var(--tab-bg);color:var(--text);border-radius:8px;cursor:pointer;font-weight:bold;margin:0 4px;font-size:13px}
 .tabbtn.active{background:var(--accent);color:#fff}
-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
-td,th{border-bottom:1px solid var(--border2);padding:6px 4px;text-align:left;color:var(--text)}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px;table-layout:fixed}
+td,th{border-bottom:1px solid var(--border2);padding:6px 4px;text-align:left;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#histBox,#entryList{overflow-x:auto;-webkit-overflow-scrolling:touch}
+#histBox table th:nth-child(1),#histBox table td:nth-child(1),#entryList table th:nth-child(1),#entryList table td:nth-child(1){width:10%}
+#histBox table th:nth-child(2),#histBox table td:nth-child(2),#entryList table th:nth-child(2),#entryList table td:nth-child(2){width:20%}
+#histBox table th:nth-child(3),#histBox table td:nth-child(3),#entryList table th:nth-child(3),#entryList table td:nth-child(3){width:16%}
+#histBox table th:nth-child(4),#histBox table td:nth-child(4),#entryList table th:nth-child(4),#entryList table td:nth-child(4){width:14%}
+#histBox table th:nth-child(5),#histBox table td:nth-child(5),#entryList table th:nth-child(5),#entryList table td:nth-child(5){width:28%}
+#histBox table th:nth-child(6),#histBox table td:nth-child(6),#entryList table th:nth-child(6),#entryList table td:nth-child(6){width:22%;white-space:nowrap;overflow:visible}
 tr.histRow{cursor:pointer}
 tr.histRow:active{background:var(--card)}
 .sav{color:#8e44ad}
