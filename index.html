@@ -46,6 +46,7 @@ function nextMonth(m){var y=+m.split('-')[0],n=+m.split('-')[1];return n===12?(y
 function isoIn(m,day){var y=+m.split('-')[0],n=+m.split('-')[1];return m+'-'+p2(Math.min(Number(day),new Date(y,n,0).getDate()))}
 function postIncome(){var t=today(),count=0;(db.recurring||[]).forEach(function(r){
  for(var i=0;i<36&&isoIn(r.next,r.day)<=t;i++){db.entries.push({date:isoIn(r.next,r.day),amount:Number(r.amount),from:r.account,for:'SOURCE: '+r.source,notes:'Repeat income (auto-added)',type:'INCOME'});r.next=nextMonth(r.next);count++}});return count}
+function wishAccts(){var a=db.wishAccts;return Array.isArray(a)?a.filter(function(x){return db.accounts.indexOf(x)>=0}):db.accounts.slice()}
 var UNDOABLE={deleteEntryRow:'Entry deleted',deleteSplit:'Split deleted',updateEntryRow:'Entry edited',saveBudget:'Budget changed',saveAutopay:'Auto-pay added',updateAutopay:'Auto-pay changed',deleteAutopay:'Auto-pay deleted',deleteWish:'Wish deleted',editWish:'Wish edited',buyWish:'Wish bought'};
 var API={
 renameCategory:function(old,n){n=String(n).trim();var i=db.cats.indexOf(old);if(i<0)return'Category not found';if(!n)return'Enter a name';
@@ -99,9 +100,11 @@ saveBudget:function(c,l){db.budgets[c]=l;return'Saved budget for '+c},
 getOpeningBalances:function(){return db.accounts.map(function(a){return{account:a,amount:db.opening[a]||0}})},
 saveOpeningBalance:function(a,v){db.opening[a]=Number(v)||0;return'Saved opening balance for '+a},
 getBalancesOnly:bal,
-getWishData:function(){var b=bal(),end=horizon(),due={},total=0,held=0;
+getWishAccounts:function(){return{all:db.accounts.slice(),selected:wishAccts()}},
+saveWishAccounts:function(arr){db.wishAccts=(arr||[]).filter(function(x){return db.accounts.indexOf(x)>=0});return'Saved'},
+getWishData:function(){var b=bal(),end=horizon(),due={},total=0,held=0,use=wishAccts();
  dueList().forEach(function(x){if(x.iso<=end)due[x.a.account]=(due[x.a.account]||0)+Number(x.a.amount||0)});
- Object.keys(b).forEach(function(k){total+=b[k];held+=Math.min(Math.max(b[k],0),due[k]||0)});
+ Object.keys(b).forEach(function(k){if(use.indexOf(k)<0)return;total+=b[k];held+=Math.min(Math.max(b[k],0),due[k]||0)});
  return{saving:looseSaving(),money:Math.round((total-held)*100)/100,held:Math.round(held*100)/100,wishes:(db.wishes||[]).map(function(w){return Object.assign({},w,{goal:goalOf(w.name)})})}},
 starWish:function(n){(db.wishes||[]).forEach(function(w){w.star=w.name===n?!w.star:false});return'ok'},
 buyWish:function(n,acc,cat){var w=(db.wishes||[]).filter(function(x){return x.name===n})[0];
@@ -1665,7 +1668,7 @@ document.addEventListener('visibilitychange',function(){
 <div id="undoBar" hidden><span id="undoText"></span><button class="noteBtn" onclick="undoNow()">Undo</button></div>
 <div id="lockScreen" hidden>
   <div class="lockTitle">Enter PIN</div>
-  <input id="lockPin" type="password" inputmode="numeric" maxlength="32" autocomplete="off" aria-label="PIN">
+  <input id="lockPin" type="text" inputmode="numeric" maxlength="32" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="PIN">
   <div class="pinMsg" id="lockMsg"></div>
   <button class="linkBtn" id="unlockBtn" onclick="tryUnlock(false)" hidden>Unlock</button>
   <button class="linkBtn" id="faceBtn" onclick="faceUnlock()" hidden>Use Face ID</button>
@@ -1773,22 +1776,33 @@ async function pinHash(pin,salt,v){
   return hex(await crypto.subtle.digest('SHA-256',enc.encode(salt+':'+pin)));
 }
 function pinData(){ try{ return JSON.parse(store.get('mw_pin')); }catch(e){ return null; } }
-function lockNow(){ const p=pinData(); if(!p) return; if(document.activeElement) document.activeElement.blur(); const el=$id('lockPin'); el.value=''; el.inputMode=(!p.v||p.num)?'numeric':'text'; $id('unlockBtn').hidden=!p.v; $id('lockMsg').textContent=''; $id('hintText').textContent=''; $id('erasePin').hidden=true; $id('lockScreen').hidden=false; }
+function lockNow(){ const p=pinData(); if(!p) return; if(document.activeElement) document.activeElement.blur(); pinRaw=''; const el=$id('lockPin'); el.value=''; el.inputMode=(!p.v||p.num)?'numeric':'text'; $id('unlockBtn').hidden=!p.v; $id('lockMsg').textContent=''; $id('hintText').textContent=''; $id('erasePin').hidden=true; $id('lockScreen').hidden=false; }
+let pinRaw='';
+function pinTyped(){
+  // the field shows *, the real digits are kept here
+  const el=$id('lockPin'), v=el.value;
+  if(v.length<pinRaw.length) pinRaw=pinRaw.slice(0,v.length);
+  else if(v.length>pinRaw.length) pinRaw+=v.slice(pinRaw.length);
+  el.value='*'.repeat(pinRaw.length);
+  tryUnlock(true);
+}
+function resetPin(){ pinRaw=''; const el=$id('lockPin'); el.value=''; el.blur(); }
 async function tryUnlock(auto){
-  const p=pinData(), el=$id('lockPin'), v=el.value; if(!p||!v) return;
-  // an old 4-digit PIN still unlocks as soon as 4 digits are typed; a new PIN needs Enter or Unlock
-  if(auto&&(p.v||v.length<4)) return;
+  const p=pinData(), v=pinRaw; if(!p||!v) return;
+  // while typing, only a full-length PIN is checked; a wrong guess is silent and never counts
+  if(auto&&v.length<(p.v?6:4)) return;
   let f={n:0,until:0}; try{ f=JSON.parse(store.get('mw_fail'))||f; }catch(e){}
   const wait=Math.ceil((f.until-Date.now())/1000);
-  if(wait>0){ $id('lockMsg').textContent='Too many tries. Wait '+wait+' seconds'; el.value=''; return; }
-  if(await pinHash(v,p.salt,p.v)===p.hash){ store.del('mw_fail'); $id('lockScreen').hidden=true; el.blur(); el.value=''; return; }
+  if(wait>0){ if(!auto) $id('lockMsg').textContent='Too many tries. Wait '+wait+' seconds'; resetPin(); return; }
+  if(await pinHash(v,p.salt,p.v)===p.hash){ store.del('mw_fail'); $id('lockScreen').hidden=true; resetPin(); return; }
+  if(auto){ return; }
   f.n=(f.n||0)+1;
   if(f.n>=3) f.until=Date.now()+Math.min(300,5*Math.pow(2,f.n-3))*1000;
   store.set('mw_fail',JSON.stringify(f));
   $id('lockMsg').textContent=f.n>=3?'Wrong PIN. Wait before the next try.':'Wrong PIN';
-  el.value='';
+  resetPin();
 }
-$id('lockPin').addEventListener('input',()=>tryUnlock(true));
+$id('lockPin').addEventListener('input',pinTyped);
 $id('lockPin').addEventListener('keydown',e=>{ if(e.key==='Enter') tryUnlock(false); });
 function showHint(){
   $id('erasePin').hidden=false;
@@ -2252,5 +2266,36 @@ function saveLimit(){
   }).setLimit(document.getElementById('limAcc').value,document.getElementById('limAmt').value);
 }
 (function(){ const b=loadSummary; loadSummary=function(){ b(); loadLimit(); }; loadLimit(); })();
+</script>
+<script>
+(function(){
+  const sum=document.getElementById('summaryTab');
+  const det=document.createElement('details'); det.className='accSection'; det.dataset.key='wishacc';
+  const sm=document.createElement('summary'); const h=document.createElement('span'); h.className='dragHandle'; h.title='Drag to move'; sm.append(h);
+  const t=document.createElement('span'); t.className='accTitle'; t.textContent='Wish Money From'; sm.append(t);
+  const body=document.createElement('div'); body.className='accSection-body';
+  const note=document.createElement('div'); note.className='spendNote'; note.textContent='Only the accounts ticked here count toward your wishes.';
+  const box=document.createElement('div'); box.style.marginTop='8px';
+  body.append(note,box); det.append(sm,body); sum.append(det);
+  if(typeof dragSection==='function') dragSection(det,h);
+  function draw(){
+    google.script.run.withSuccessHandler(r=>{
+      box.innerHTML='';
+      r.all.forEach(a=>{
+        const lab=document.createElement('label'); lab.className='tick';
+        const cb=document.createElement('input'); cb.type='checkbox'; cb.checked=r.selected.indexOf(a)>=0;
+        cb.onchange=()=>{
+          const cur=Array.from(box.querySelectorAll('input')).filter(i=>i.checked).map(i=>i.value);
+          google.script.run.withSuccessHandler(()=>{ if(window.loadEntryBalances) loadEntryBalances(); draw(); }).saveWishAccounts(cur);
+        };
+        cb.value=a; lab.append(cb, document.createTextNode(' '+a)); box.append(lab);
+      });
+    }).getWishAccounts();
+  }
+  draw();
+  const old=window.loadSummary;
+  window.loadSummary=function(){ old.apply(this,arguments); draw(); };
+  document.getElementById('summaryTab').addEventListener('click',()=>setTimeout(draw,0));
+})();
 </script>
 </body></html>
