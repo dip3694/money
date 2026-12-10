@@ -1,8 +1,8 @@
 // Lets Money & Wishes open without internet. Always tries the newest version first.
-const CACHE='mw-offline-2';
+const CACHE='mw-offline-3';
 self.addEventListener('install',e=>{
   self.skipWaiting();
-  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./','apple-touch-icon.png?v=4','css/main.css?v=1','css/extras.css?v=1','js/data-store.js?v=1','js/app-core.js?v=1','js/app-home-lock.js?v=1','js/patch-layout.js?v=1','js/patch-entry.js?v=1','js/features-split-report.js?v=1','js/limit-account.js?v=1','js/wish-accounts.js?v=1'])).catch(()=>{}));
+  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./','apple-touch-icon.png?v=4'])).catch(()=>{}));
 });
 self.addEventListener('activate',e=>{
   e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('mw-')&&n!==CACHE).map(n=>caches.delete(n)))).then(()=>self.clients.claim()));
